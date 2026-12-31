@@ -1,0 +1,5 @@
+dist/
+target/
+.blood/
+*.exe
+.dist.bw-stage-*/

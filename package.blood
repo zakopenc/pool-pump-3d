@@ -1,0 +1,10 @@
+Package {
+    name: "poolpump3d"
+    version: "0.1.0"
+    entry: "poolpump3d.main"
+    deps: [
+        Dep { name: "web", source: .Git { url: "https://github.com/anomalyco/blood-web.git", rev: "98c9d05c78384852852ad37d87c95b8115143d75", path: "pkg/web" } }
+        Dep { name: "web.runtime", source: .Git { url: "https://github.com/anomalyco/blood-web.git", rev: "98c9d05c78384852852ad37d87c95b8115143d75", path: "pkg/web/runtime" } }
+        Dep { name: "web.build", source: .Git { url: "https://github.com/anomalyco/blood-web.git", rev: "98c9d05c78384852852ad37d87c95b8115143d75", path: "pkg/web/build" }, caps: [.Fs, .Stdio] }
+    ]
+}

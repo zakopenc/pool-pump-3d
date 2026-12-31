@@ -1,0 +1,569 @@
+/// PoolPump3D — a 3D pool-pump diagnostic site, built with Blood + blood-web.
+/// Run: `blood run` (or `blood run poolpump3d.main dist`), deploy `dist/` to Cloudflare Pages.
+namespace poolpump3d
+
+// ----------------------------------------------------------------------------
+// Head
+// ----------------------------------------------------------------------------
+
+priv fn head_for(title: str, desc: str, canonical: str, css: str, js: str) -> web.Head {
+    let more: Vec<web.Head.Tag> = []
+    if js.len() > 0u64 {
+        more.push(web.Head.Tag.script(js.clone(), true))
+    }
+    web.Head {
+        title: title,
+        description: desc,
+        canonical: canonical,
+        icons: web.Icons { svg: "/favicon.svg" },
+        color_scheme: "dark light",
+        theme_color: "#04121d",
+        styles: [css.clone()],
+        more: move more,
+    }
+}
+
+// ----------------------------------------------------------------------------
+// Chrome: header / footer
+// ----------------------------------------------------------------------------
+
+priv fn site_header(mut v: web.View<()>) {
+    v.header(class: "top") { v =>
+        v.div(class: "wrap top-inner") { v =>
+            v.link("/", class: "brand") { v =>
+                v.span(class: "brand-dot") { v => v.text(" ") }
+                v.text("PoolPump3D")
+                v.small { v => v.text("patent field guide") }
+            }
+            v.el("nav", class: "nav") { v =>
+                v.attr("aria-label", "Pool pump symptoms")
+                v.link("/pool-pump-not-priming/") { v => v.text("Not priming") }
+                v.link("/pool-pump-wont-start/") { v => v.text("Won’t start") }
+                v.link("/pool-pump-leaking/") { v => v.text("Leaking") }
+                v.link("/pool-pump-noisy/") { v => v.text("Noisy") }
+                v.link("/pool-pump-shuts-off/") { v => v.text("Shuts off") }
+                v.link("/patents/") { v => v.text("Patents") }
+            }
+        }
+    }
+}
+
+priv fn site_footer(mut v: web.View<()>) {
+    v.footer(class: "footer") { v =>
+        v.div(class: "wrap footer-inner") { v =>
+            v.p { v => v.text("PoolPump3D is an independent, educational field guide. Not affiliated with any pump manufacturer. The model is schematic — verify wiring, torque values and part numbers against your own pump’s manual and local code. When in doubt, call a licensed pool technician.") }
+            v.p { v =>
+                v.link("/patents/") { v => v.text("Patents") }
+                v.text(" · ")
+                v.link("/") { v => v.text("Home") }
+            }
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
+// The 3D viewer block (canvas + panel + controls). The JS in assets/pump3d.js
+// drives it; everything here is still readable with JS off.
+// ----------------------------------------------------------------------------
+
+priv fn chip(mut v: web.View<()>, label: str, symptom: str, pressed: bool) {
+    let pressed_str = if pressed { "true" } else { "false" }
+    v.el("button", class: "chip") { v =>
+        v.attr("type", "button")
+        v.attr("data-symptom", symptom.clone())
+        v.attr("aria-pressed", pressed_str)
+        v.text(label)
+    }
+}
+
+priv fn part_button(mut v: web.View<()>, id: str, label: str) {
+    v.el("button", class: "pchip") { v =>
+        v.attr("type", "button")
+        v.attr("data-part", id.clone())
+        v.text(label)
+    }
+}
+
+priv fn viewer(mut v: web.View<()>, symptom: str) {
+    v.section(class: "viewer") { v =>
+        v.attr("id", "viewer")
+        v.attr("data-symptom", symptom.clone())
+        v.div(class: "viewer-stage") { v =>
+            v.el("canvas", class: "pump-canvas") { v =>
+                v.attr("id", "pump-canvas")
+                v.attr("aria-label", "Interactive 3D model of a swimming-pool pump. Drag to orbit, scroll to zoom, click a part to see what it does.")
+            }
+            v.p(class: "viewer-badge") { v => v.text("Drag to orbit · scroll to zoom · click a part") }
+            v.div(class: "viewer-fallback") { v =>
+                v.attr("hidden", "hidden")
+                v.text("The interactive 3D model needs WebGL. The written guide on this page covers the same steps.")
+            }
+        }
+        v.div(class: "viewer-bar") { v =>
+            v.div(class: "slider") { v =>
+                v.label(class: "slider-label") { v =>
+                    v.attr("for", "explode")
+                    v.text("Explode")
+                }
+                v.el("input", class: "slider-input") { v =>
+                    v.attr("type", "range")
+                    v.attr("id", "explode")
+                    v.attr("min", "0")
+                    v.attr("max", "100")
+                    v.attr("value", "0")
+                    v.attr("aria-label", "Explode the pump apart")
+                }
+                v.el("button", class: "chip chip-reset") { v =>
+                    v.attr("type", "button")
+                    v.attr("id", "reset-view")
+                    v.text("Reset view")
+                }
+            }
+            v.div(class: "chips") { v =>
+                chip(mut v, "Not priming", "priming", symptom == "priming")
+                chip(mut v, "Won’t start", "start", symptom == "start")
+                chip(mut v, "Leaking", "leak", symptom == "leak")
+                chip(mut v, "Noisy", "noisy", symptom == "noisy")
+                chip(mut v, "Shuts off", "off", symptom == "off")
+            }
+        }
+        v.aside(class: "panel") { v =>
+            v.attr("aria-live", "polite")
+            v.div(class: "panel-kicker") { v => v.text("Part inspector") }
+            v.h3 { v =>
+                v.attr("id", "part-name")
+                v.text("Click a part of the pump")
+            }
+            v.p { v =>
+                v.attr("id", "part-role")
+                v.text("Drag to orbit, scroll to zoom. Click any component to see what it does, how it fails and the patent that describes it.")
+            }
+            v.dl(class: "panel-dl") { v =>
+                v.dt { v => v.text("What to check") }
+                v.dd { v =>
+                    v.attr("id", "part-check")
+                    v.text("—")
+                }
+                v.dt { v => v.text("Patent source") }
+                v.dd { v =>
+                    v.el("a") { v =>
+                        v.attr("id", "part-patent")
+                        v.attr("href", "/patents/")
+                        v.text("Browse the patents")
+                    }
+                }
+            }
+            v.div(class: "part-list") { v =>
+                v.div(class: "part-list-title") { v => v.text("Every part") }
+                v.div(class: "part-list-grid") { v =>
+                    part_button(mut v, "lid", "Strainer lid")
+                    part_button(mut v, "basket", "Strainer basket")
+                    part_button(mut v, "strainer", "Strainer housing")
+                    part_button(mut v, "inlet", "Suction inlet")
+                    part_button(mut v, "volute", "Volute & outlet")
+                    part_button(mut v, "diffuser", "Diffuser")
+                    part_button(mut v, "impeller", "Impeller")
+                    part_button(mut v, "seal", "Shaft seal")
+                    part_button(mut v, "motor", "Motor")
+                    part_button(mut v, "capacitor", "Capacitor")
+                    part_button(mut v, "fan", "Fan cover")
+                    part_button(mut v, "base", "Base")
+                }
+            }
+        }
+    }
+}
+
+priv fn symptom_card(mut v: web.View<()>, title: str, body: str, href: str) {
+    v.link(href, class: "card") { v =>
+        v.span(class: "tag") { v => v.text("Symptom") }
+        v.h3 { v => v.text(title) }
+        v.p { v => v.text(body) }
+    }
+}
+
+priv fn flow_step(mut v: web.View<()>, title: str, body: str) {
+    v.el("li") { v =>
+        v.el("strong") { v => v.text(title) }
+        v.el("span") { v => v.text(body) }
+    }
+}
+
+priv fn faq_item(mut v: web.View<()>, q: str, a: str) {
+    v.el("details") { v =>
+        v.el("summary") { v => v.text(q) }
+        v.p { v => v.text(a) }
+    }
+}
+
+priv fn related_links(mut v: web.View<()>, slug: str) {
+    v.el("nav", class: "related") { v =>
+        v.attr("aria-label", "More pool pump guides")
+        if slug != "/pool-pump-not-priming/" { v.link("/pool-pump-not-priming/") { v => v.text("Not priming") } }
+        if slug != "/pool-pump-wont-start/" { v.link("/pool-pump-wont-start/") { v => v.text("Won’t start") } }
+        if slug != "/pool-pump-leaking/" { v.link("/pool-pump-leaking/") { v => v.text("Leaking") } }
+        if slug != "/pool-pump-noisy/" { v.link("/pool-pump-noisy/") { v => v.text("Noisy") } }
+        if slug != "/pool-pump-shuts-off/" { v.link("/pool-pump-shuts-off/") { v => v.text("Shuts off") } }
+        v.link("/patents/") { v => v.text("Patents") }
+    }
+}
+
+// ----------------------------------------------------------------------------
+// Home
+// ----------------------------------------------------------------------------
+
+priv fn add_home(mut site: web.build.Site, css: str, js: str) {
+    let canonical = site.canonical("/")
+    let head = head_for(
+        "Pool Pump Repair in 3D — interactive pump diagnostics from the patents",
+        "Spin a pool pump apart in 3D, click any part, and trace five common failures: not priming, won’t start, leaking, noisy, or shutting off after a few minutes.",
+        canonical, css, js,
+    )
+    site.add_page("/", head) { v =>
+        site_header(mut v)
+        v.main(class: "wrap") { v =>
+            v.section(class: "hero") { v =>
+                v.div(class: "kicker") { v => v.text("Patent-based field guide") }
+                v.h1 { v =>
+                    v.text("Pool pump repair, ")
+                    v.span(class: "grad") { v => v.text("in 3D.") }
+                }
+                v.p(class: "lede") { v => v.text("Spin a pool pump apart, click any part, and trace the failures that stop the water — rebuilt from the public patent record.") }
+            }
+            viewer(mut v, "")
+            v.section(class: "block") { v =>
+                v.h2 { v => v.text("Pick the symptom") }
+                v.p(class: "sub") { v => v.text("Every guide starts with the same question: what is the pump doing? Pick the one that matches.") }
+                v.div(class: "cards") { v =>
+                    symptom_card(mut v, "Not priming", "The pump runs but no water moves. Air on the suction side, a clogged basket, or a dry lid O-ring.", "/pool-pump-not-priming/")
+                    symptom_card(mut v, "Won’t start", "It hums, buzzes or does nothing. The capacitor, the power supply, or a jammed impeller.", "/pool-pump-wont-start/")
+                    symptom_card(mut v, "Leaking", "A drip under the pump near the motor is the shaft seal. A drip at the top is the lid O-ring.", "/pool-pump-leaking/")
+                    symptom_card(mut v, "Noisy", "Crackling is cavitation, hissing is air, whining is bearings, rattling is vibration.", "/pool-pump-noisy/")
+                    symptom_card(mut v, "Shuts off", "Runs for a few minutes, then stops. Heat, a blocked fan cover, or a controller schedule.", "/pool-pump-shuts-off/")
+                }
+            }
+            v.section(class: "block") { v =>
+                v.h2 { v => v.text("How a pool pump moves water") }
+                v.p(class: "sub") { v => v.text("Six parts, one job: push water from the pool, through the filter, and back. This is the path the patents describe.") }
+                v.ol(class: "flow-list") { v =>
+                    flow_step(mut v, "Suction inlet", "Water leaves the pool through the skimmer and main drain, and reaches the pump through the suction line. A valve that is closed — or a water level that is too low — starves everything downstream.")
+                    flow_step(mut v, "Strainer basket", "A coarse basket in the strainer housing catches sticks, leaves and hair before they can reach the impeller (US4252249A; US11668329B1).")
+                    flow_step(mut v, "Impeller", "The spinning impeller throws water outward; the low pressure at its eye pulls more water in (US11668329B1).")
+                    flow_step(mut v, "Diffuser", "Stationary vanes around the impeller slow the spinning water and recover its pressure before it reaches the casing (US11668329B1).")
+                    flow_step(mut v, "Volute", "The teardrop casing collects the flow and turns speed into pressure, with a pocket of maximum pressure just below the outlet (US11668329B1).")
+                    flow_step(mut v, "Outlet", "Water leaves the top outlet and heads for the filter, the heater and the returns — the other half of the loop.")
+                }
+            }
+            v.section(class: "block") { v =>
+                v.h2 { v => v.text("Built from the public patent record") }
+                v.p(class: "sub") { v => v.text("Every part in the model is described in a US patent you can read for free on Google Patents — from the 1966 Jacuzzi pump-and-filter to a 2026 variable-speed drive that lives inside the pump housing.") }
+                v.p { v => v.link("/patents/") { v => v.text("See the five patents behind this guide →") } }
+            }
+            v.section(class: "block faq") { v =>
+                v.h2 { v => v.text("Quick answers") }
+                faq_item(mut v, "Why does my pool pump not prime after I clean the basket?", "Because the lid or the lid O-ring is the usual suspect. The pump has to pull air out of the strainer chamber; a dry O-ring, a cross-threaded lid or a cracked housing lets air straight back in. Re-seat the O-ring, lubricate it, and hand-tighten the lid.")
+                faq_item(mut v, "Can I run a pool pump without water?", "No. Running dry overheats the seal and the motor in minutes. Always fill the strainer basket with water before starting the pump, and never leave it running with the valves closed.")
+                faq_item(mut v, "What does a leaking pool pump mean?", "The location tells you the part: under the pump near the motor is the shaft seal; at the top is the lid O-ring; at a plumbing joint is a union O-ring. Stop the pump before it reaches the motor.")
+                faq_item(mut v, "Why does my pool pump hum but not start?", "A hum without spin usually means the motor cannot start: a failed capacitor, low voltage, or an impeller jammed by debris. Switch the breaker off before you investigate.")
+            }
+        }
+        site_footer(mut v)
+    }
+}
+
+// ----------------------------------------------------------------------------
+// Symptom guides
+// ----------------------------------------------------------------------------
+
+priv fn add_guide(
+    mut site: web.build.Site, css: str, js: str,
+    slug: str, title: str, desc: str, h1: str, lede: str, symptom: str,
+    steps: [str], why: [str], note: str, callout: str,
+) {
+    let canonical = site.canonical(slug)
+    let head = head_for(title, desc, canonical, css, js)
+    site.add_page(slug, head) { v =>
+        site_header(mut v)
+        v.main(class: "wrap") { v =>
+            v.section(class: "guide-head") { v =>
+                v.div(class: "kicker") { v => v.text("Pool pump diagnostics") }
+                v.h1 { v => v.text(h1) }
+                v.p(class: "lede") { v => v.text(lede) }
+            }
+            viewer(mut v, symptom)
+            v.section(class: "prose") { v =>
+                v.h2 { v => v.text("Check these in order") }
+                v.ol(class: "steps") { v =>
+                    for i in 0..steps.len() {
+                        v.el("li") { v => v.text(steps[i].clone()) }
+                    }
+                }
+                v.div(class: "callout") { v => v.text(callout) }
+                v.h2 { v => v.text("Why it happens") }
+                for i in 0..why.len() {
+                    v.p { v => v.text(why[i].clone()) }
+                }
+                v.p(class: "note") { v => v.text(note) }
+            }
+            related_links(mut v, slug)
+        }
+        site_footer(mut v)
+    }
+}
+
+// ----------------------------------------------------------------------------
+// Patents
+// ----------------------------------------------------------------------------
+
+priv fn patent_card(mut v: web.View<()>, num: str, title: str, meta: str, summary: str) {
+    v.el("article", class: "patent") { v =>
+        v.div(class: "patent-head") { v =>
+            v.el("a", class: "patent-num") { v =>
+                v.attr("href", "https://patents.google.com/patent/${num}/en")
+                v.attr("target", "_blank")
+                v.attr("rel", "noopener")
+                v.text(num)
+            }
+            v.h3 { v => v.text(title) }
+        }
+        v.p(class: "meta") { v => v.text(meta) }
+        v.p { v => v.text(summary) }
+    }
+}
+
+priv fn add_patents(mut site: web.build.Site, css: str, js: str) {
+    let canonical = site.canonical("/patents/")
+    let head = head_for(
+        "The patents behind PoolPump3D — strainer, impeller, volute, variable speed",
+        "Five US patents that describe the pool pump: Jacuzzi’s pump-and-filter, the threaded strainer lid, Hayward’s strainer housing, the tear-drop volute centrifugal pump, and the variable-speed drive.",
+        canonical, css, js,
+    )
+    site.add_page("/patents/", head) { v =>
+        site_header(mut v)
+        v.main(class: "wrap") { v =>
+            v.section(class: "guide-head") { v =>
+                v.div(class: "kicker") { v => v.text("Sources") }
+                v.h1 { v => v.text("The patents behind this guide") }
+                v.p(class: "lede") { v => v.text("Public patents describe pool pumps in remarkable detail. This site paraphrases those disclosures and links to the full documents on Google Patents. Legal status shown by Google is an estimate, not a legal conclusion.") }
+            }
+            v.section(class: "block") { v =>
+                v.div(class: "patents") { v =>
+                    patent_card(mut v, "US3252575A",
+                        "Pump and filter assembly for swimming pool systems",
+                        "Candido Jacuzzi · Jacuzzi Brothers · filed 1962 · expired",
+                        "An early combined pump-and-filter unit for swimming pools. The disclosure walks through the pump chamber, the basket and filter, and how the pieces sit together — the classic layout this guide calls the wet end and the shaft seal.")
+                    patent_card(mut v, "US4252249A",
+                        "Lid for pump assembly",
+                        "W. H. Beckhardt et al. · filed 1979 · expired",
+                        "The threaded strainer lid, with a grip formation you can turn with a plain stick. The specification also explains the strainer basket that catches sticks, leaves and hair before they reach the impeller.")
+                    patent_card(mut v, "US8186517B2",
+                        "Strainer housing assembly and stand for pump",
+                        "Hayward Industries · filed 2005 · active (per Google)",
+                        "The strainer housing, cover cams, integrally formed impeller housing, and the stand that holds the pump. This is the moulded plastic “canister” almost every modern pump copies.")
+                    patent_card(mut v, "US11668329B1",
+                        "Centrifugal pump",
+                        "Olaf Mjelde · Aquastar Pool Products · filed 2020 · active (per Google)",
+                        "The clearest description of how a pool pump moves water: inlet, basket compartment, impeller eye, diffuser blades, tear-drop volute with a pressure pocket below the outlet, a clamp ring for the basket, and a dampener to calm the motor.")
+                    patent_card(mut v, "US12655848B2",
+                        "Variable speed pumping system and method",
+                        "James Miller, Ryan Weaver · filed 2021 · active (per Google)",
+                        "The modern pump: motor, variable-speed drive and onboard controller in one pump housing, with pool-pad devices and sensors. It explains why a variable-speed pump can look “on” while it is stopped by a schedule or a fault.")
+                }
+            }
+            v.section(class: "block prose") { v =>
+                v.h2 { v => v.text("How we used them") }
+                v.p { v => v.text("Patents are written for legal scope, not for repair. We read the descriptions and drawings, then rebuilt the mechanism as a simplified 3D model and matched each part to the failure it causes. Numbers shown on the parts in the 3D model are our own labels — they are not the reference numerals of any patent.") }
+                v.p { v => v.text("Patents with “active” status describe inventions that may still be enforceable. Nothing here is a licence, and nothing here is legal advice; we only explain what the published document discloses. Always check the current legal status and a professional before you make or sell a product.") }
+                v.p(class: "note") { v => v.text("Google Patents: https://patents.google.com — search by number to read the full text, figures and family of each document.") }
+            }
+        }
+        site_footer(mut v)
+    }
+}
+
+// ----------------------------------------------------------------------------
+// 404
+// ----------------------------------------------------------------------------
+
+priv fn add_404(mut site: web.build.Site, css: str) {
+    let head = web.Head {
+        title: "Page not found — PoolPump3D",
+        description: "That page is not on PoolPump3D.",
+        icons: web.Icons { svg: "/favicon.svg" },
+        color_scheme: "dark light",
+        theme_color: "#04121d",
+        styles: [css.clone()],
+        noindex: true,
+    }
+    site.add_page("/404.html", head) { v =>
+        site_header(mut v)
+        v.main(class: "wrap") { v =>
+            v.section(class: "guide-head") { v =>
+                v.div(class: "kicker") { v => v.text("404") }
+                v.h1 { v => v.text("That page is not here.") }
+                v.p(class: "lede") { v => v.text("Try the pump guides instead.") }
+            }
+            related_links(mut v, "")
+        }
+        site_footer(mut v)
+    }
+}
+
+// ----------------------------------------------------------------------------
+// Build
+// ----------------------------------------------------------------------------
+
+priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let args = std.os.args()
+    let out_dir = if args.len() > 0u64 { args[0].clone() } else { "dist" }
+    let site = web.build.Site.new(out_dir)
+    site.clean = true
+    site.origin = "https://pool-pump-3d.pages.dev"
+
+    let css = site.add_asset("pool.css", "assets/pool.css")?
+    let js = site.add_asset("pump3d.js", "assets/pump3d.js")?
+
+    site.add_raw("favicon.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#04121d\"/><circle cx=\"32\" cy=\"32\" r=\"19\" fill=\"none\" stroke=\"#38d6ff\" stroke-width=\"5\"/><circle cx=\"32\" cy=\"32\" r=\"7\" fill=\"#ffb454\"/></svg>")
+
+    add_home(mut site, css.clone(), js.clone())
+
+    add_guide(mut site, css.clone(), js.clone(),
+        "/pool-pump-not-priming/",
+        "Pool Pump Not Priming? 3D Checklist — PoolPump3D",
+        "Pump runs but no water moves? Check water level, basket, lid O-ring, valves and impeller — in the order a pool tech would, on an interactive 3D pump.",
+        "Pool pump not priming? Start here.",
+        "The motor is running but the water is not moving. A pool pump primes by pulling air out of the strainer chamber — so almost every priming failure is air on the suction side, or a blockage before the impeller.",
+        "priming",
+        [
+            "Check the water level first. The pool water should sit about halfway up the skimmer opening. If it is lower, the skimmer pulls air and the pump never primes.",
+            "Empty the strainer basket and the skimmer basket. A full basket throttles the suction line; a collapsed or torn basket sends debris straight into the impeller.",
+            "Inspect and lubricate the lid O-ring. The threaded lid seals the strainer chamber (US4252249A). A dry, flat or cracked O-ring lets air in with every stroke.",
+            "Confirm the valves are open. Skimmer and main-drain valves must be open on the suction side, and the return side must not be shut off.",
+            "Look for air leaks while it runs. Water dripping from a union, or bubbles in the pump basket, point to a loose union, a bad O-ring or a cracked housing.",
+            "Check the impeller. With the breaker off and the basket out, feel for hair or debris wrapped around the impeller. A blocked impeller cannot pull water.",
+            "Still no flow? The pump may be oversized for the suction line, or the diffuser may be worn or clogged (US11668329B1).",
+        ],
+        [
+            "A centrifugal pool pump does not suck water like a straw. The spinning impeller throws water outward, creating low pressure at its eye; atmospheric pressure pushes pool water in behind it. US11668329B1 describes that flow: impeller eye to diffuser blades, into the volute, out through the outlet.",
+            "That only works if the inlet line is full of water and the strainer chamber is sealed. Air is compressible — a loose lid or a low water level gives the impeller something to spin instead of water.",
+            "The threaded strainer lid in US4252249A is the classic trap: it is easy to cross-thread, and its O-ring is easy to forget. The same patent notes the basket is there to catch sticks, leaves and hair before they reach the impeller — which is also why a clogged basket shows up first as a priming problem.",
+        ],
+        "Patent notes: US4252249A (strainer basket and threaded lid) · US11668329B1 (impeller eye → diffuser → volute) · US8186517B2 (strainer housing and cover cams).",
+        "Never run the pump dry to “see if it primes”. A few minutes without water can destroy the shaft seal and overheat the motor. Fill the basket with water before you start it.",
+    )
+
+    add_guide(mut site, css.clone(), js.clone(),
+        "/pool-pump-wont-start/",
+        "Pool Pump Won’t Start or Hums? 3D Diagnostic — PoolPump3D",
+        "A pool pump that hums but won’t spin is usually a capacitor, a jammed impeller or low voltage. Walk through the checks on a 3D pump, breaker off first.",
+        "Pool pump won’t start — or hums and stops?",
+        "If it hums but never spins, or trips the breaker, the fault is electrical or mechanical: a capacitor, a jammed impeller, or a dead motor. Switch the breaker off before touching anything.",
+        "start",
+        [
+            "Check the easy electricals: the breaker, the timer or control, and the GFCI. Reset once; if it trips again, stop and call a licensed electrician.",
+            "Listen to the sound. A hum that stops after a few seconds usually means the motor cannot start: a bad capacitor, or a shaft that is seized.",
+            "Turn the power off, remove the lid and basket, and try to turn the impeller by hand. It should spin freely. If it is jammed, look for hair, debris or a failed bearing.",
+            "Inspect the capacitor — the box on top of the motor. A bulged top, leaking oil or a burnt smell means replace it with the same microfarad rating and voltage.",
+            "Check the supply voltage at the pump with a meter, or have an electrician do it. Low voltage makes the motor hum, overheat and trip.",
+            "Check the timer or variable-speed drive. A schedule or a fault code can stop the motor while the display still looks normal (US12655848B2).",
+        ],
+        [
+            "The motor turns the impeller through a shaft and the shaft seal. Starting takes torque; a weak capacitor or a stiff shaft keeps the motor from getting there, so the winding just hums and heats.",
+            "Variable-speed pumps put the motor, the drive and the controller in the same housing (US12655848B2). A fault can stop the motor while the control panel stays lit — check the controller before you replace the motor.",
+            "The shaft seal (the wet end of the classic pump-and-filter layout in US3252575A) is a mechanical face seal. When it dries out, it can grab the shaft and make the motor labour on startup.",
+        ],
+        "Patent notes: US3252575A (pump and filter assembly) · US12655848B2 (motor, drive and controller in one housing).",
+        "Mains voltage can kill. Switch the breaker off and verify it is off before opening the capacitor box or reaching into the wet end. If in doubt, call a licensed pool electrician.",
+    )
+
+    add_guide(mut site, css.clone(), js.clone(),
+        "/pool-pump-leaking/",
+        "Pool Pump Leaking? The Drip Tells You Which Seal — PoolPump3D",
+        "Where a pool pump leaks tells you the part: shaft seal near the motor, lid O-ring at the top, union O-ring at a joint. Find it on the 3D pump, then fix it.",
+        "Pool pump leaking? Read the drip.",
+        "The location of the leak narrows the part in seconds: under the pump near the motor, at the lid, at a union — or from a crack in the strainer housing.",
+        "leak",
+        [
+            "Dry the pump and run it briefly. Find the first drip with a tissue.",
+            "Drip under the pump, between the wet end and the motor: the shaft seal (mechanical seal) is worn. Replace it with the seal plate gasket.",
+            "Drip at the top of the strainer chamber: the lid O-ring. Clean the groove, lubricate the O-ring with silicone grease, and check the lid for cracks.",
+            "Drip at a plumbing joint: union O-rings. Shut the pump down, loosen the union, inspect the O-ring and re-seat it.",
+            "Drip from the bottom of the strainer housing: drain-plug gasket, or a crack from over-tightening the lid.",
+            "Water around the motor or a rust stain under it: the seal has been leaking for a while — stop the pump until it is fixed.",
+        ],
+        [
+            "The pump separates water from electricity with the shaft seal. On a centrifugal pump like US11668329B1, water sits at the impeller eye and inside the volute; the seal is the only thing between it and the motor.",
+            "The strainer housing is a service chamber with a cover; US8186517B2 describes exactly that housing, cover and stand. Its O-ring depends on grease to seal — a dry ring either leaks or is pulled out of its groove when you tighten the lid.",
+            "The threaded lid in US4252249A is meant to be turned by hand. Over-tightening cracks the threads or the housing, and that is a leak no O-ring will fix.",
+        ],
+        "Patent notes: US8186517B2 (strainer housing, cover, stand) · US11668329B1 (volute, clamp ring) · US4252249A (threaded lid).",
+        "Never keep running a leaking pump. Water follows the shaft into the motor, the bearings fail, and a cheap seal turns into a motor job.",
+    )
+
+    add_guide(mut site, css.clone(), js.clone(),
+        "/pool-pump-noisy/",
+        "Pool Pump Noisy? Crackling, Hissing, Whining — PoolPump3D",
+        "Crackling is cavitation, hissing is air, whining is bearings, rattling is vibration. Match the sound to the part on the 3D pump and fix the right thing.",
+        "Pool pump noisy? Decode the sound.",
+        "Crackling is cavitation, hissing is air, whining is bearings, and rattling is usually vibration. Each has its own fix.",
+        "noisy",
+        [
+            "Crackling or gravel: cavitation — bubbles collapsing as they hit the impeller. Check water level, clear the basket, open the suction valves.",
+            "Hissing, or bubbles in the basket: air in the suction line — lid O-ring, union O-rings, or a cracked strainer housing.",
+            "Whine that changes with speed, or a grinding: motor bearings.",
+            "Rattle or buzz: loose mounting bolts, a leaf guard touching the fan, or the base sitting on debris.",
+            "Rumbling with vibration: debris in the impeller or volute. Check that the diffuser (US11668329B1) is seated.",
+            "A single knock at start-up: a dry shaft seal grabbing the shaft — lubricate or replace the seal.",
+        ],
+        [
+            "Cavitation is the sound of a pump trying to move more water than the line can deliver. The impeller creates a vacuum, water boils locally, and the bubbles collapse on the way out with a crackle.",
+            "Air is compressible; pulled through the pump it hisses and makes every flow number lie. A suction-side air leak is the usual reason a pump never quite primes.",
+            "Rattle can also come from a worn dampener between motor and base. US11668329B1 specifies a dampener to reduce motor vibration, and a clamp ring to seal and open the basket quickly for cleaning.",
+        ],
+        "Patent notes: US11668329B1 (diffuser, dampener, clamp ring) · US4252249A (strainer basket and lid).",
+        "Cavitation is not just noise — it erodes the impeller. Fix the suction side before you replace parts.",
+    )
+
+    add_guide(mut site, css.clone(), js.clone(),
+        "/pool-pump-shuts-off/",
+        "Pool Pump Shuts Off After a Few Minutes? — PoolPump3D",
+        "A pool pump that runs then stops is usually protecting itself: thermal overload, blocked fan cover, low voltage, or a controller schedule. Check it on the 3D pump.",
+        "Pool pump shuts off after a few minutes?",
+        "If the pump runs and then trips or stops, the motor is protecting itself — a thermal overload, a blocked fan cover, low voltage, or a controller schedule.",
+        "off",
+        [
+            "Notice how it stops: a tripped breaker, a display that stays lit, or a click and silence. Each points to a different part.",
+            "Check airflow: clear the fan cover at the back of the motor (dust, leaves, lint). A motor that cannot breathe cooks itself.",
+            "Carefully feel the motor housing after it stops. Hot motor = overload. Check supply voltage and make sure the pump is not running against a closed valve.",
+            "Check the timer or variable-speed schedule; a drive can run at a set speed for a set time and then stop (US12655848B2).",
+            "Look at the capacitor again: a weak capacitor raises current draw and trips the thermal overload after a few minutes.",
+            "Check the thermal overload reset — some motors and drives have a manual reset.",
+        ],
+        [
+            "A pump motor is cooled by its own fan. If the fan cover is blocked or the motor sits in a hot enclosure, the thermal overload opens, the motor stops, cools, and starts again — the classic runs-ten-minutes-stops-twenty cycle.",
+            "High current can also come from a worn bearing, a dragging seal or a jammed impeller: the motor is doing the same work against more resistance.",
+            "Variable-speed drives (US12655848B2) stop for a fault, a schedule or a setpoint; check the display or app before you suspect the motor.",
+        ],
+        "Patent notes: US12655848B2 (variable-speed drive, onboard controller) · US3252575A (pump and filter assembly).",
+        "Never bypass a thermal overload. If the motor gets hot, something is making it work too hard — find that before it becomes a motor replacement.",
+    )
+
+    add_patents(mut site, css.clone(), js.clone())
+    add_404(mut site, css.clone())
+
+    let rep = site.build()?
+    std.sys.Stdio.write_out(rep.format_table())?
+    true
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let ok = try { run_build()? } catch {
+            e => {
+                std.sys.Stdio.eprintln("build failed: ${e}")
+                false
+            }
+        }
+        if ok { 0u8 } else { 1u8 }
+    }
+}
