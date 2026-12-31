@@ -341,7 +341,7 @@ function start() {
     for (const id in parts) {
       const g = parts[id];
       let color = 0x000000, strength = 0;
-      if (state.selected === id) { color = 0x3fb8ff; strength = 0.95; }
+      if (state.selected === id) { color = 0xffb347; strength = 1.15; }
       else if (state.symptom && SYMPTOMS[state.symptom] && SYMPTOMS[state.symptom].parts.includes(id)) { color = 0xffa63d; strength = 0.5; }
       g.traverse((o) => {
         if (o.isMesh && o.material && o.material.emissive) {
