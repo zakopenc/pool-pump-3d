@@ -214,7 +214,7 @@ function start() {
     g.add(mesh(new THREE.BoxGeometry(2.8, 0.12, 1.25), mat(COLORS.baseDark), -0.8, 0.28, 0));
   });
 
-  part('strainer', [0.95, 0.15, 0], (g) => {
+  part('strainer', [1.75, 0.15, 0], (g) => {
     g.add(mesh(new THREE.CylinderGeometry(0.82, 0.82, 1.25, 48), mat(COLORS.glass, { transparent: true, opacity: 0.22, roughness: 0.12, metalness: 0.0, depthWrite: false, side: THREE.DoubleSide }), 2.05, 0.95, 0));
     g.add(mesh(new THREE.TorusGeometry(0.83, 0.07, 12, 48), mat(COLORS.lidGrip), 2.05, 1.575, 0, Math.PI / 2, 0, 0));
     g.add(mesh(new THREE.CylinderGeometry(0.84, 0.84, 0.08, 48), mat(COLORS.lid), 2.05, 0.34, 0));
@@ -239,20 +239,20 @@ function start() {
     g.add(mesh(new THREE.TorusGeometry(0.6, 0.035, 8, 36), mat(COLORS.basket, { metalness: 0.15, roughness: 0.5 }), 2.05, 1.44, 0, Math.PI / 2, 0, 0));
   });
 
-  part('inlet', [1.65, 0.1, 0], (g) => {
+  part('inlet', [2.1, 0.1, 0], (g) => {
     g.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.95, 28), mat(COLORS.pipe), 3.42, 0.85, 0, 0, 0, Math.PI / 2));
     g.add(mesh(new THREE.TorusGeometry(0.33, 0.06, 10, 32), mat(COLORS.flange), 2.96, 0.85, 0, 0, Math.PI / 2, 0));
     g.add(mesh(new THREE.TorusGeometry(0.33, 0.06, 10, 32), mat(COLORS.flange), 3.89, 0.85, 0, 0, Math.PI / 2, 0));
   });
 
-  part('volute', [0.55, 0.35, 0], (g) => {
+  part('volute', [0.25, 0.30, 0], (g) => {
     g.add(mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.62, 40), mat(COLORS.volute), 1.0, 0.95, 0, 0, 0, Math.PI / 2));
     g.add(mesh(new THREE.TorusGeometry(0.62, 0.24, 16, 48), mat(COLORS.voluteRing), 1.0, 0.95, 0, 0, Math.PI / 2, 0));
     g.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.05, 28), mat(COLORS.pipe), 1.0, 2.05, 0));
     g.add(mesh(new THREE.TorusGeometry(0.33, 0.06, 10, 32), mat(COLORS.flange), 1.0, 2.56, 0, Math.PI / 2, 0, 0));
   });
 
-  part('diffuser', [1.0, 0.1, 0], (g) => {
+  part('diffuser', [1.35, 0.05, 0], (g) => {
     g.add(mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.14, 32), mat(COLORS.diffuser), 1.38, 0.95, 0, 0, 0, Math.PI / 2));
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
@@ -261,7 +261,7 @@ function start() {
     }
   });
 
-  part('impeller', [1.45, 0.1, 0], (g) => {
+  part('impeller', [0.95, 0.05, 0], (g) => {
     g.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.26, 20), mat(COLORS.hub), 1.16, 0.95, 0, 0, 0, Math.PI / 2));
     g.add(mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 28), mat(COLORS.impeller), 1.19, 0.95, 0, 0, 0, Math.PI / 2));
     for (let i = 0; i < 6; i++) {
@@ -271,7 +271,7 @@ function start() {
     }
   });
 
-  part('seal', [0.85, 0.1, 0], (g) => {
+  part('seal', [0.5, 0.05, 0], (g) => {
     g.add(mesh(new THREE.TorusGeometry(0.24, 0.07, 10, 32), mat(COLORS.seal, { roughness: 0.8, metalness: 0.2 }), 0.66, 0.95, 0, 0, Math.PI / 2, 0));
     g.add(mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.72, 16), mat(0x9aa7ad, { metalness: 0.7, roughness: 0.3 }), 0.34, 0.95, 0, 0, 0, Math.PI / 2));
   });
@@ -341,7 +341,7 @@ function start() {
     for (const id in parts) {
       const g = parts[id];
       let color = 0x000000, strength = 0;
-      if (state.selected === id) { color = 0x2f9bff; strength = 0.55; }
+      if (state.selected === id) { color = 0x3fb8ff; strength = 0.95; }
       else if (state.symptom && SYMPTOMS[state.symptom] && SYMPTOMS[state.symptom].parts.includes(id)) { color = 0xffa63d; strength = 0.5; }
       g.traverse((o) => {
         if (o.isMesh && o.material && o.material.emissive) {
@@ -373,8 +373,8 @@ function start() {
     // internal parts sit inside the housings: pop the pump open a little so the highlight is visible
     if ((id === 'impeller' || id === 'diffuser' || id === 'seal' || id === 'basket') && state.explode < 0.05) {
       const ex = document.getElementById('explode');
-      if (ex) ex.value = '35';
-      setExplode(0.35);
+      if (ex) ex.value = '75';
+      setExplode(0.75);
     }
     document.querySelectorAll('.pchip[data-part]').forEach((el) => {
       el.setAttribute('aria-pressed', el.getAttribute('data-part') === id ? 'true' : 'false');
