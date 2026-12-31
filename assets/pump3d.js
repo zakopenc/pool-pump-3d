@@ -370,6 +370,12 @@ function start() {
 
   function selectPart(id) {
     state.selected = id;
+    // internal parts sit inside the housings: pop the pump open a little so the highlight is visible
+    if ((id === 'impeller' || id === 'diffuser' || id === 'seal' || id === 'basket') && state.explode < 0.05) {
+      const ex = document.getElementById('explode');
+      if (ex) ex.value = '35';
+      setExplode(0.35);
+    }
     document.querySelectorAll('.pchip[data-part]').forEach((el) => {
       el.setAttribute('aria-pressed', el.getAttribute('data-part') === id ? 'true' : 'false');
     });
@@ -467,10 +473,10 @@ function start() {
     if (explodeInput) explodeInput.value = '0';
     setExplode(0);
     document.querySelectorAll('.chip[data-symptom]').forEach((el) => { el.setAttribute('aria-pressed', 'false'); el.classList.remove('is-on'); });
+    document.querySelectorAll('.pchip[data-part]').forEach((el) => el.setAttribute('aria-pressed', 'false'));
     showDefaultPanel();
     paintEmissive();
     updateCamera();
-    selectPart('impeller');
   });
 
   // ---------- sizing & loop ----------
