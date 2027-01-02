@@ -42,6 +42,7 @@ priv fn site_header(mut v: web.View<()>) {
                 v.link("/pool-pump-leaking/") { v => v.text("Leaking") }
                 v.link("/pool-pump-noisy/") { v => v.text("Noisy") }
                 v.link("/pool-pump-shuts-off/") { v => v.text("Shuts off") }
+                v.link("/pool-heater-repair/") { v => v.text("Heater") }
                 v.link("/patents/") { v => v.text("Patents") }
             }
         }
@@ -204,6 +205,7 @@ priv fn related_links(mut v: web.View<()>, slug: str) {
         if slug != "/pool-pump-leaking/" { v.link("/pool-pump-leaking/") { v => v.text("Leaking") } }
         if slug != "/pool-pump-noisy/" { v.link("/pool-pump-noisy/") { v => v.text("Noisy") } }
         if slug != "/pool-pump-shuts-off/" { v.link("/pool-pump-shuts-off/") { v => v.text("Shuts off") } }
+        v.link("/pool-heater-repair/") { v => v.text("Pool heater") }
         v.link("/patents/") { v => v.text("Patents") }
     }
 }
@@ -241,6 +243,11 @@ priv fn add_home(mut site: web.build.Site, css: str, js: str) {
                     symptom_card(mut v, "Noisy", "Crackling is cavitation, hissing is air, whining is bearings, rattling is vibration.", "/pool-pump-noisy/")
                     symptom_card(mut v, "Shuts off", "Runs for a few minutes, then stops. Heat, a blocked fan cover, or a controller schedule.", "/pool-pump-shuts-off/")
                 }
+            }
+            v.section(class: "block") { v =>
+                v.h2 { v => v.text("Pool heater, too") }
+                v.p { v => v.text("The same patent-based 3D treatment now covers gas pool heaters — the gas valve, burner tray, heat exchanger and the pressure-switch / high-limit chain behind a cold pool.") }
+                v.p { v => v.link("/pool-heater-repair/") { v => v.text("Pool heater repair in 3D →") } }
             }
             v.section(class: "block") { v =>
                 v.h2 { v => v.text("How a pool pump moves water") }
@@ -291,6 +298,228 @@ priv fn add_guide(
                 v.p(class: "lede") { v => v.text(lede) }
             }
             viewer(mut v, symptom)
+            v.section(class: "prose") { v =>
+                v.h2 { v => v.text("Check these in order") }
+                v.ol(class: "steps") { v =>
+                    for i in 0..steps.len() {
+                        v.el("li") { v => v.text(steps[i].clone()) }
+                    }
+                }
+                v.div(class: "callout") { v => v.text(callout) }
+                v.h2 { v => v.text("Why it happens") }
+                for i in 0..why.len() {
+                    v.p { v => v.text(why[i].clone()) }
+                }
+                v.p(class: "note") { v => v.text(note) }
+            }
+            related_links(mut v, slug)
+        }
+        site_footer(mut v)
+    }
+}
+
+// ----------------------------------------------------------------------------
+// Pool heater pages
+// ----------------------------------------------------------------------------
+
+priv fn heater_viewer(mut v: web.View<()>, symptom: str) {
+    v.section(class: "viewer") { v =>
+        v.attr("id", "viewer")
+        v.attr("data-symptom", symptom.clone())
+        v.div(class: "viewer-stage") { v =>
+            v.el("canvas", class: "pump-canvas") { v =>
+                v.attr("id", "heater-canvas")
+                v.attr("aria-label", "Interactive 3D model of a gas swimming-pool heater. Drag to orbit, scroll to zoom, click a part to see what it does.")
+            }
+            v.p(class: "viewer-badge") { v => v.text("Drag to orbit · scroll to zoom · click a part") }
+            v.div(class: "viewer-fallback") { v =>
+                v.attr("hidden", "hidden")
+                v.text("The interactive 3D model needs WebGL. The written guide on this page covers the same steps.")
+            }
+        }
+        v.div(class: "viewer-bar") { v =>
+            v.div(class: "slider") { v =>
+                v.label(class: "slider-label") { v =>
+                    v.attr("for", "explode")
+                    v.text("Explode")
+                }
+                v.el("input", class: "slider-input") { v =>
+                    v.attr("type", "range")
+                    v.attr("id", "explode")
+                    v.attr("min", "0")
+                    v.attr("max", "100")
+                    v.attr("value", "0")
+                    v.attr("aria-label", "Explode the heater apart")
+                }
+                v.el("button", class: "chip chip-reset") { v =>
+                    v.attr("type", "button")
+                    v.attr("id", "reset-view")
+                    v.text("Reset view")
+                }
+            }
+            v.div(class: "chips") { v =>
+                chip(mut v, "Not heating", "noheat", symptom == "noheat")
+                chip(mut v, "Leaking", "leak", symptom == "leak")
+                chip(mut v, "Won’t turn on", "wonstart", symptom == "wonstart")
+            }
+        }
+        v.aside(class: "panel") { v =>
+            v.attr("aria-live", "polite")
+            v.div(class: "panel-kicker") { v => v.text("Part inspector") }
+            v.h3 { v =>
+                v.attr("id", "part-name")
+                v.text("Click a part of the heater")
+            }
+            v.p { v =>
+                v.attr("id", "part-role")
+                v.text("Drag to orbit, scroll to zoom. Click any component to see what it does, how it fails and the patent that describes it.")
+            }
+            v.dl(class: "panel-dl") { v =>
+                v.dt { v => v.text("What to check") }
+                v.dd { v =>
+                    v.attr("id", "part-check")
+                    v.text("—")
+                }
+                v.dt { v => v.text("Patent source") }
+                v.dd { v =>
+                    v.el("a") { v =>
+                        v.attr("id", "part-patent")
+                        v.attr("href", "/patents/")
+                        v.text("Browse the patents")
+                    }
+                }
+            }
+            v.div(class: "part-list") { v =>
+                v.div(class: "part-list-title") { v => v.text("Every part") }
+                v.div(class: "part-list-grid") { v =>
+                    part_button(mut v, "cabinet", "Cabinet")
+                    part_button(mut v, "vent", "Exhaust vent")
+                    part_button(mut v, "blower", "Blower")
+                    part_button(mut v, "exchanger", "Heat exchanger")
+                    part_button(mut v, "burner", "Burner tray")
+                    part_button(mut v, "gas_valve", "Gas valve")
+                    part_button(mut v, "igniter", "Igniter & sensor")
+                    part_button(mut v, "pressure_switch", "Pressure switch")
+                    part_button(mut v, "high_limit", "High limit")
+                    part_button(mut v, "bypass", "Bypass valve")
+                    part_button(mut v, "control", "Control board")
+                    part_button(mut v, "unions", "Water unions")
+                    part_button(mut v, "drain", "Drain plug")
+                }
+            }
+        }
+    }
+}
+
+priv fn add_heater_home(mut site: web.build.Site, css: str, hjs: str) {
+    let canonical = site.canonical("/pool-heater-repair/")
+    let head = head_for(
+        "Pool Heater Repair in 3D — Gas Pool Heater Diagnostics from the Patents",
+        "Pool heater not heating, leaking or dead? Tour a gas pool heater in 3D — gas valve, burner tray, heat exchanger, pressure switch, high limit and bypass — and trace the fault.",
+        canonical, css, hjs,
+    )
+    site.add_page("/pool-heater-repair/", head) { v =>
+        site_header(mut v)
+        v.main(class: "wrap") { v =>
+            v.section(class: "hero") { v =>
+                v.div(class: "kicker") { v => v.text("Patent-based field guide") }
+                v.h1 { v =>
+                    v.text("Pool heater repair, ")
+                    v.span(class: "grad") { v => v.text("in 3D.") }
+                }
+                v.p(class: "lede") { v => v.text("Spin a gas pool heater apart, click any part, and trace the failures behind a cold pool: no heat, a leak, or a heater that will not fire.") }
+            }
+            heater_viewer(mut v, "")
+            v.section(class: "block") { v =>
+                v.h2 { v => v.text("Pick the symptom") }
+                v.p(class: "sub") { v => v.text("A gas pool heater fires only when its safety chain says yes — water flow, temperature limits, gas, ignition. Start with what the heater is doing.") }
+                v.div(class: "cards") { v =>
+                    symptom_card(mut v, "Not heating", "It fires but the water stays cold: gas, ignition, a pressure switch, a high limit or a stuck bypass.", "/pool-heater-not-heating/")
+                    symptom_card(mut v, "Leaking", "Water inside the cabinet, at the unions, or under the heat exchanger.", "/pool-heater-leaking/")
+                    symptom_card(mut v, "Won’t turn on", "No display, no blower, no click: power, the control board, a safety switch or the gas supply.", "/pool-heater-wont-turn-on/")
+                    symptom_card(mut v, "Heat pump", "An electric heat pump that will not heat, ices up or trips its breaker.", "/pool-heat-pump-repair/")
+                }
+            }
+            v.section(class: "block") { v =>
+                v.h2 { v => v.text("How a gas pool heater works") }
+                v.p(class: "sub") { v => v.text("Two loops share one box: water on its way to the pool, and fire on its way out the vent.") }
+                v.ol(class: "flow-list") { v =>
+                    flow_step(mut v, "Thermostat calls for heat", "The control board checks the safety chain first: the water pressure switch, the high-limit switches and the flame sensor. Any one of them open and the heater will not fire.")
+                    flow_step(mut v, "Gas valve opens", "Gas enters the burner manifold. The valve only opens while the control is asking for heat and every safety switch is closed.")
+                    flow_step(mut v, "Burner tray lights", "Gas mixes with air in the burner tubes. A hot-surface igniter lights them and the flame sensor proves the flame is there before the valve stays open (US11649650B2).")
+                    flow_step(mut v, "Heat exchanger takes the heat", "Pool water runs through a bundle of copper tubes above the flame. The gas heats the tubes; the water picks up the heat (US4501232A).")
+                    flow_step(mut v, "Water manifold returns it", "The water header feeds the tube inlets and outlets; hot water leaves through the outlet union for the pool (US5318007A).")
+                    flow_step(mut v, "Exhaust leaves through the vent", "A blower pushes air through the burner canister and flue gases leave through the top vent. A blocked vent trips the limits and is a carbon-monoxide hazard.")
+                }
+            }
+            v.section(class: "block") { v =>
+                v.h2 { v => v.text("Gas heater or heat pump?") }
+                v.p { v => v.text("A gas heater makes heat by burning fuel. A heat pump moves heat from the outside air into the water with a compressor — no flame, no vent. The checks differ; start with the heat pump guide if your heater is electric.") }
+                v.p { v => v.link("/pool-heat-pump-repair/") { v => v.text("Pool heat pump repair →") } }
+            }
+            v.section(class: "block faq") { v =>
+                v.h2 { v => v.text("Quick answers") }
+                faq_item(mut v, "Why does my pool heater turn off after a few minutes?", "Usually a safety doing its job: a high-limit switch tripping on low water flow or a blocked vent, or a pressure switch opening. Check the filter, valves and vent first; if the limit trips again, find the cause before resetting it.")
+                faq_item(mut v, "Why does my pool heater smell like gas?", "Turn the heater and the gas supply off, ventilate, and call a licensed gas technician. A gas smell is never a DIY check.")
+                faq_item(mut v, "What is the most common reason a pool heater won't heat?", "Low water flow (dirty filter, closed valve, weak pump) opens the pressure switch. After that: a failed igniter or flame sensor, a tripped high limit, or a stuck bypass thermostat.")
+                faq_item(mut v, "How much does pool heater repair cost?", "Common repairs run from a few hundred to a couple of thousand dollars depending on the part — a heat exchanger is the big one. Get a written quote from a licensed pool tech.")
+            }
+        }
+        site_footer(mut v)
+    }
+}
+
+priv fn add_heater_guide(
+    mut site: web.build.Site, css: str, hjs: str,
+    slug: str, title: str, desc: str, h1: str, lede: str, symptom: str,
+    steps: [str], why: [str], note: str, callout: str,
+) {
+    let canonical = site.canonical(slug)
+    let head = head_for(title, desc, canonical, css, hjs)
+    site.add_page(slug, head) { v =>
+        site_header(mut v)
+        v.main(class: "wrap") { v =>
+            v.section(class: "guide-head") { v =>
+                v.div(class: "kicker") { v => v.text("Pool heater diagnostics") }
+                v.h1 { v => v.text(h1) }
+                v.p(class: "lede") { v => v.text(lede) }
+            }
+            heater_viewer(mut v, symptom)
+            v.section(class: "prose") { v =>
+                v.h2 { v => v.text("Check these in order") }
+                v.ol(class: "steps") { v =>
+                    for i in 0..steps.len() {
+                        v.el("li") { v => v.text(steps[i].clone()) }
+                    }
+                }
+                v.div(class: "callout") { v => v.text(callout) }
+                v.h2 { v => v.text("Why it happens") }
+                for i in 0..why.len() {
+                    v.p { v => v.text(why[i].clone()) }
+                }
+                v.p(class: "note") { v => v.text(note) }
+            }
+            related_links(mut v, slug)
+        }
+        site_footer(mut v)
+    }
+}
+
+priv fn add_heater_text_guide(
+    mut site: web.build.Site, css: str, hjs: str,
+    slug: str, title: str, desc: str, h1: str, lede: str,
+    steps: [str], why: [str], note: str, callout: str,
+) {
+    let canonical = site.canonical(slug)
+    let head = head_for(title, desc, canonical, css, hjs)
+    site.add_page(slug, head) { v =>
+        site_header(mut v)
+        v.main(class: "wrap") { v =>
+            v.section(class: "guide-head") { v =>
+                v.div(class: "kicker") { v => v.text("Pool heater diagnostics") }
+                v.h1 { v => v.text(h1) }
+                v.p(class: "lede") { v => v.text(lede) }
+            }
             v.section(class: "prose") { v =>
                 v.h2 { v => v.text("Check these in order") }
                 v.ol(class: "steps") { v =>
@@ -370,6 +599,52 @@ priv fn add_patents(mut site: web.build.Site, css: str, js: str) {
                         "The modern pump: motor, variable-speed drive and onboard controller in one pump housing, with pool-pad devices and sensors. It explains why a variable-speed pump can look “on” while it is stopped by a schedule or a fault.")
                 }
             }
+            v.section(class: "block") { v =>
+                v.h2 { v => v.text("Pool heater patents") }
+                v.p(class: "sub") { v => v.text("The heater guide cites the same public record: the gas heater, its heat-exchanger manifold, the safety chain, and the heat pump cycle.") }
+                v.div(class: "patents") { v =>
+                    patent_card(mut v, "US4501232A",
+                        "Pool or spa water heater",
+                        "Manochehr Gordbegli, Sangchol An · Purex Pool Systems · filed 1983 · expired",
+                        "The tube heat exchanger above the burner: hot combustion gas rises around a bundle of water tubes — the layout every gas pool heater still uses.")
+                    patent_card(mut v, "US5201307A",
+                        "Insulated firebox for swimming pool or spa heaters",
+                        "Mohammad R. Afshar · filed 1991 · expired",
+                        "The insulated combustion chamber around the burner: it keeps heat in, and cuts smoke and odour.")
+                    patent_card(mut v, "US5318007A",
+                        "Heat exchanger manifold for swimming pool or spa heaters",
+                        "Mohammad R. Afshar · Hydrotech Chemical / Pentair · filed 1993 · expired",
+                        "The water header: a row of tube inlets and outlets joined to one inlet and one outlet port. The patent names the manifold joints a leak comes from.")
+                    patent_card(mut v, "US11649650B2",
+                        "Compact universal gas pool heater and associated methods",
+                        "Benjamin Isaac Corn et al. · filed 2022 · active (per Google)",
+                        "The modern gas heater in one document: cabinet, combustion chamber, heat exchanger, burner, igniter, flame sensor, combustion blower and water header manifold.")
+                    patent_card(mut v, "US4368549A",
+                        "Swimming pool heater temperature control system",
+                        "filed 1980 · expired",
+                        "The pressure switch in series with the thermostat: the heater can only run when the filter pump is on and water is flowing.")
+                    patent_card(mut v, "US6981650B2",
+                        "Pool/spa heater",
+                        "Jandy Pool Products · filed 2003 · expired",
+                        "The high-temperature limit switches that cut the gas valve if the water inside the heater gets too hot.")
+                    patent_card(mut v, "US9074383B2",
+                        "Flow control and improved heat rise control device for water heaters",
+                        "filed 2010 · see Google Patents for status",
+                        "The bypass valve: it lets part of the water skip the heat exchanger to keep the flow up and the temperature rise in check.")
+                    patent_card(mut v, "US4437829A",
+                        "Roll-out flame detector for swimming pool heater fuel gas control",
+                        "filed 1981 · expired",
+                        "A flame roll-out sensor at the burner that shuts the gas valve if flame leaves the combustion chamber.")
+                    patent_card(mut v, "US4279128A",
+                        "Heat pump swimming pool heater",
+                        "David J. Leniger · filed 1979 · expired",
+                        "The heat-pump cycle on a pool: evaporator, compressor and a water heat exchanger with a bypass line.")
+                    patent_card(mut v, "US11976491B2",
+                        "Heat pump pool water heater systems and methods",
+                        "Rheem Manufacturing Company · filed 2021 · active (per Google)",
+                        "A controller for a heat-pump pool heater with a supplemental heat source — what the modern electric heater is built on.")
+                }
+            }
             v.section(class: "block prose") { v =>
                 v.h2 { v => v.text("How we used them") }
                 v.p { v => v.text("Patents are written for legal scope, not for repair. We read the descriptions and drawings, then rebuilt the mechanism as a simplified 3D model and matched each part to the failure it causes. Numbers shown on the parts in the 3D model are our own labels — they are not the reference numerals of any patent.") }
@@ -422,6 +697,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
 
     let css = site.add_asset("pool.css", "assets/pool.css")?
     let js = site.add_asset("pump3d.js", "assets/pump3d.js")?
+    let hjs = site.add_asset("heater3d.js", "assets/heater3d.js")?
 
     site.add_raw("favicon.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#04121d\"/><circle cx=\"32\" cy=\"32\" r=\"19\" fill=\"none\" stroke=\"#38d6ff\" stroke-width=\"5\"/><circle cx=\"32\" cy=\"32\" r=\"7\" fill=\"#ffb454\"/></svg>")
 
@@ -546,6 +822,159 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
         ],
         "Patent notes: US12655848B2 (variable-speed drive, onboard controller) · US3252575A (pump and filter assembly).",
         "Never bypass a thermal overload. If the motor gets hot, something is making it work too hard — find that before it becomes a motor replacement.",
+    )
+
+    add_guide(mut site, css.clone(), js.clone(),
+        "/pool-pump-motor-replacement/",
+        "Pool Pump Motor Replacement — Match HP, SF, Voltage & Frame — PoolPump3D",
+        "When a pool pump motor is worth replacing, how to match HP × service factor, voltage, frame and shaft seal, and when a variable-speed pump is the better buy.",
+        "Pool pump motor replacement — match the motor, not the logo.",
+        "A motor is usually worth replacing when the windings are burnt, the shaft is seized or the bearings howl. Match it by the label: HP, service factor, voltage and frame.",
+        "start",
+        [
+            "Make sure it is the motor. With the breaker off, check the impeller turns freely. A hum with a jammed impeller or a dead capacitor is not a motor job.",
+            "Read the motor label: horsepower (HP), service factor (SF), voltage (115/230 V), full-load amps, frame (e.g. 56J) and service-factor amps (SF amps = HP × SF).",
+            "Match the same HP × SF. A 1 HP / 1.65 SF motor replaces a 1 HP / 1.65 SF motor — never go to a smaller service factor.",
+            "Match the voltage and the amps: the breaker and wiring are sized to the motor.",
+            "Match the frame and the shaft seal type. 56J is the common pool-pump frame — check flange, shaft length and thread.",
+            "Replace the shaft seal every time the motor comes off. Check the capacitor and the fan cover while the motor is out.",
+            "Compare the cost with a new variable-speed pump. If the pump is old, a VSP can pay for itself on electricity — check local rebates.",
+        ],
+        [
+            "The motor and the wet end are one machine: the motor turns the impeller through a shaft seal (US3252575A). If the seal leaked, water reached the bearings — that is usually what killed the motor.",
+            "Pool motors are sold by HP and service factor, not by model. HP × SF is the true rating: a 1 HP / 1.65 SF motor is not interchangeable with a 1 HP / 1.0 SF.",
+            "US12655848B2 shows where the modern pump went: motor, variable-speed drive and controller in one housing instead of a single-speed motor and a switch.",
+        ],
+        "Patent notes: US3252575A (pump and filter assembly) · US12655848B2 (motor and variable-speed drive in one housing).",
+        "Mains voltage kills. Switch the breaker off and verify it is off before touching the motor, capacitor or wiring. If in doubt, call a licensed electrician.",
+    )
+
+    add_guide(mut site, css.clone(), js.clone(),
+        "/pool-pump-capacitor/",
+        "Pool Pump Capacitor — Test & Replace the Hum That Won’t Spin — PoolPump3D",
+        "A pool pump that hums but won't start is usually the capacitor. How to read the µF and voltage rating, test it with a meter and swap it — breaker off first.",
+        "Pool pump capacitor — the hum that never spins.",
+        "A hum with no spin is the classic capacitor failure: the motor has power but cannot start turning. Here is how to test it and match the replacement.",
+        "start",
+        [
+            "Turn the breaker off and verify it is off before touching the capacitor box.",
+            "Open the capacitor box on top of the motor. A bulged top, leaked oil or a burnt smell usually means the capacitor is done.",
+            "Read the rating: microfarads (µF) and voltage (370 V or 440 V on most pool pumps). Replace with the same µF and an equal or higher voltage.",
+            "Discharge the old capacitor before touching the terminals — many have a bleeder resistor, but do not count on it.",
+            "Test with a multimeter on capacitance mode: a good capacitor reads within about 10% of its label.",
+            "Photograph the wiring before you remove it, then reconnect the new capacitor to the same terminals.",
+            "If a new capacitor still does not start the motor, suspect a seized shaft, a jammed impeller or a bad motor.",
+        ],
+        [
+            "The capacitor gives the motor’s start winding a phase-shifted current so it can produce starting torque. No phase shift, no torque: the motor just hums.",
+            "Pool pump motors run in a hot, damp box next to the wet end. A capacitor that is failing often reads on the label but has lost capacity — testing it is the only way to be sure.",
+            "US12655848B2 puts the motor, drive and controller in one housing on variable-speed pumps. Those use a drive capacitor and a control board, so a “won’t start” fault can also come from the drive.",
+        ],
+        "Patent notes: US12655848B2 (motor, drive and controller in one pump housing) · US3252575A (pump and filter assembly).",
+        "The capacitor stores a charge after the power is off. Breaker off, then discharge it across its terminals with an insulated screwdriver before you handle it.",
+    )
+
+    add_heater_home(mut site, css.clone(), hjs.clone())
+
+    add_heater_guide(mut site, css.clone(), hjs.clone(),
+        "/pool-heater-not-heating/",
+        "Pool Heater Not Heating? 3D Checklist — PoolPump3D",
+        "Pool heater runs but the water stays cold? Check the setpoint, flow, gas, igniter, flame sensor, pressure switch, high limit and bypass on an interactive 3D heater.",
+        "Pool heater not heating? Work the safety chain.",
+        "A gas pool heater fires only when every safety switch says yes: water flow, temperature limits, gas and ignition. Check them in order and the cold pool narrows quickly.",
+        "noheat",
+        [
+            "Set the thermostat and the mode. Confirm the heater is calling for heat: switch on Pool (not Spa), the set point above the water temperature, and read the error code on the display.",
+            "Confirm water flow. The pump is running, the filter is clean and the valves are open. The water pressure switch opens when flow falls and the heater will not fire.",
+            "Check the gas supply. The gas valve knob at the heater is ON and the supply valve is open. If the heater has been off, air may be in the line — a few start attempts purge it.",
+            "Watch the ignition. The igniter should glow through the sight glass. No glow: igniter or control board. Glow but no flame: gas valve, orifice or gas pressure. Flame lights then dies: flame sensor.",
+            "Check the high-limit switches. A limit opens on overheat — low flow, a dirty filter, a blocked flue or a failed bypass. Some are manual-reset.",
+            "Check the bypass / thermal regulator. Stuck open, it lets water skip the heat exchanger and the pool stays cold.",
+            "Look at the heat exchanger. Scale or soot insulates the tubes and cuts the heat; a scaled exchanger needs descaling or replacing.",
+            "Heat pump? Skip to the heat pump guide — there is no burner to check.",
+        ],
+        [
+            "The heater is a chain of interlocks. Current pool heaters wire the pressure switch and the high-limit switch in series with the thermostat, exactly as US4368549A and US3781925A describe: the gas valve cannot open unless every switch is closed.",
+            "Once the chain is closed, the control runs a fixed sequence: blower, igniter, gas valve, flame proof. US11649650B2 shows the igniter and flame sensor mounted beside the burner so the gap stays constant — a small misalignment is enough to lose the flame proof.",
+            "Water flow is the most common failure. Low flow raises the water temperature at the exchanger, trips the high limit, and opens the pressure switch before that — both leave the burner stone cold.",
+        ],
+        "Patent notes: US4368549A (pressure switch in series with the thermostat) · US3781925A (high-temperature limit switch) · US11649650B2 (igniter and flame sensor with the burner) · US9074383B2 (bypass flow control).",
+        "Never jumper a safety switch to make the heater fire. A heater burning without water flow is a fire and burn hazard — call a licensed pool tech if a limit keeps tripping.",
+    )
+
+    add_heater_guide(mut site, css.clone(), hjs.clone(),
+        "/pool-heater-leaking/",
+        "Pool Heater Leaking? Find the Source — PoolPump3D",
+        "Where a pool heater leaks tells you the part: union O-rings, the water manifold, the drain plug or a pinhole in the heat exchanger. Find it on an interactive 3D heater.",
+        "Pool heater leaking? Read where the water lands.",
+        "A leak at a PVC union is an O-ring. Water inside the cabinet, on the burners or dripping from the heat exchanger is a much bigger job.",
+        "leak",
+        [
+            "Dry the heater and run the pump with the heater off. Find the first drip with a tissue.",
+            "Leak at the inlet or outlet union: the union O-ring. Close the valves, undo the union by hand, clean the seats and replace the O-ring.",
+            "Leak from the water header: the O-rings between the header and the heat-exchanger tubes (US5318007A).",
+            "Leak at the bottom of the header: the drain plug gasket, or a cracked header from a freeze.",
+            "Water inside the cabinet, wet burners or a rust streak under the heat exchanger: a pinhole in a heat-exchanger tube — the exchanger has to be replaced.",
+            "Water out of the vent: a leaking heat exchanger too — stop using the heater.",
+            "A puddle that only appears in cool weather for the first minutes is condensation, not a leak.",
+        ],
+        [
+            "The heat exchanger is a bundle of thin-wall tubes. Pool chemistry — low pH, high chlorine — eats pinholes in copper; US4501232A describes the tube bundle and combustion chamber the water passes through.",
+            "Where the tubes meet the header there are many O-ring joints; US5318007A is the patent for that manifold, with a row of inlets and outlets and a header across them.",
+            "A small union or O-ring leak is cheap to fix once found. Water that reaches the burner or the control board turns a $5 O-ring into a board or a heater.",
+        ],
+        "Patent notes: US5318007A (heat exchanger manifold) · US4501232A (tube heat exchanger) · US6295980B1 (composite polymer manifold).",
+        "Do not run a heater that leaks inside the cabinet. Water on the burner or the control board can short the controls and create carbon monoxide.",
+    )
+
+    add_heater_guide(mut site, css.clone(), hjs.clone(),
+        "/pool-heater-wont-turn-on/",
+        "Pool Heater Won’t Turn On? 3D Diagnostic — PoolPump3D",
+        "No display, no blower, no click? Work down from the breaker: control board, pressure switch, high-limit switch, blower and gas supply, on an interactive 3D pool heater.",
+        "Pool heater won’t turn on? Start from the power.",
+        "No display, no blower, no click — work down from the breaker, then through the safety chain.",
+        "wonstart",
+        [
+            "Check power. Breaker on, the heater switch on. Reset the breaker once; if it trips again, stop and call an electrician.",
+            "Read the display. Most controls show a code for a pressure switch, high limit, sensor or ignition lockout — read the manual for that code.",
+            "Check the control board and its fuse. No display with power at the board = fuse, transformer or board.",
+            "Check the water pressure switch. Pump running, filter clean, valves open. No flow, no fire.",
+            "Check the high-limit switch. Reset only after finding what made it trip — low flow, a dirty filter or a blocked vent.",
+            "Check the blower. On a forced-draft heater the air switch must prove airflow before the gas valve opens; a blower that does not spin stops everything.",
+            "Check the gas. Supply valve open, gas valve knob ON. A heater that tries to light three times and locks out is usually out of gas or has air in the line.",
+            "Check the temperature sensor — a faulty sensor can read the wrong temperature and hold the heater off.",
+        ],
+        [
+            "Modern pool heaters run the whole sequence from a control board: it reads the water temperature, checks the safety switches and then fires the burner in order — blower, igniter, gas valve, flame proof (US20030168516A1).",
+            "The safety devices live in series with the thermostat: a pressure switch that only closes with water flow (US4368549A), high-limit switches that open on overheat, a blower air switch and the flame sensor (US11649650B2, US12385270B2).",
+            "That is good news for diagnosis: a heater that will not start is usually telling you which switch is open — the panel shows the code, the manual names the part.",
+        ],
+        "Patent notes: US20030168516A1 (integrated pool heater control system) · US4368549A (pressure switch) · US12385270B2 (pressure, air-flow, high-limit and flue sensors) · US11649650B2 (combustion blower and igniter).",
+        "If you smell gas, leave the heater off, shut the supply valve, ventilate, and call a licensed gas technician.",
+    )
+
+    add_heater_text_guide(mut site, css.clone(), hjs.clone(),
+        "/pool-heat-pump-repair/",
+        "Pool Heat Pump Repair — Why It Won’t Heat — PoolPump3D",
+        "A heat pump pool heater is an air conditioner in reverse: check set point, water flow, airflow, defrost, capacitor, then refrigerant. What an owner can check and what needs a tech.",
+        "Pool heat pump repair: an air conditioner in reverse.",
+        "A heat pump pool heater moves heat from the air into the pool. When it stops heating, check airflow, water flow and the capacitor — then it is a refrigerant job for a licensed tech.",
+        [
+            "Check the set point and the mode. The heat pump only heats when the set point is above the water temperature and the mode is heating.",
+            "Check water flow. The pump is running, the filter is clean and the valves are open — a pressure or flow switch blocks the compressor.",
+            "Check airflow. The fan runs, the evaporator coil is clean and nothing blocks the top of the unit. Low airflow means ice, not heat.",
+            "Check the defrost. Frost on the coil is normal in cool, damp weather and clears in a defrost cycle. Ice that never clears points to a defrost sensor or low refrigerant.",
+            "Check the capacitor and contactor. A bulged start capacitor stops the compressor the same way it stops an air conditioner (breaker off first).",
+            "Check the water-side heat exchanger. Scale or a blocked strainer cuts the heat transfer.",
+            "Call a tech for refrigerant and the compressor. If the compressor runs but there is no heat, the pressures need gauges — that is a licensed technician job.",
+        ],
+        [
+            "A heat pump pool heater runs a refrigerant cycle: the evaporator coil takes heat from the outside air, the compressor raises its temperature, and the condenser gives that heat to the pool water (US4279128A, US11976491B2).",
+            "So only three things can stop it heating: no air over the coil, no water through the exchanger, or no refrigerant cycle.",
+            "Fan and capacitor failures are the cheap end; a refrigerant leak or a failed compressor is the expensive end — and both need a technician.",
+        ],
+        "Patent notes: US4279128A (heat pump swimming pool heater, 1980) · US11976491B2 (heat pump pool water heater systems, Rheem, 2024).",
+        "Refrigerant is under pressure and needs a licence to handle. Do not open the refrigerant circuit yourself.",
     )
 
     add_patents(mut site, css.clone(), js.clone())

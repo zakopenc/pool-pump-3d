@@ -7,8 +7,9 @@ A 3D pool-pump diagnostic site — built with [Blood](https://github.com/anomaly
 ## What it is
 
 - **One interactive 3D pump** (Three.js, procedural geometry — no external model files): orbit, zoom, explode, click any of 12 parts to see what it does, what to check, and the patent that describes it.
-- **Five symptom guides**: not priming · won’t start · leaking · noisy · shuts off.
-- **Five patents cited** (Google Patents): US3252575A, US4252249A, US8186517B2, US11668329B1, US12655848B2.
+- **Five pump symptom guides**: not priming · won’t start · leaking · noisy · shuts off — plus motor replacement and capacitor pages.
+- **Pool heater in 3D** (`/pool-heater-repair/`): a gas pool heater model — cabinet, vent, blower, heat exchanger, burner tray, gas valve, igniter, pressure switch, high limit, bypass, control board, unions, drain — with `Not heating` / `Leaking` / `Won’t turn on` guides and a heat-pump repair guide.
+- **Patents cited** (Google Patents): pump — US3252575A, US4252249A, US8186517B2, US11668329B1, US12655848B2; heater — US4501232A, US5201307A, US5318007A, US11649650B2, US4368549A, US6981650B2, US9074383B2, US4437829A, US4279128A, US11976491B2.
 
 ## Build
 
@@ -25,7 +26,8 @@ Output is a plain static site (`index.html`, `pool-pump-*.html`, `patents/`, `as
 | Path | What |
 |---|---|
 | `main.blood` | The whole site generator: pages, copy, head/SEO, sitemap. Uses `web.build.Site` from blood-web. |
-| `assets/pump3d.js` | The interactive viewer (Three.js ES module, loaded from jsDelivr; builds the pump from primitives). |
+| `assets/pump3d.js` | The pump viewer (Three.js ES module, loaded from jsDelivr; builds the pump from primitives). |
+| `assets/heater3d.js` | The pool heater viewer (same approach; builds the gas heater from primitives). |
 | `assets/pool.css` | Styles. |
 | `package.blood` | Blood package manifest, deps pinned to blood-web `98c9d05c`. |
 
