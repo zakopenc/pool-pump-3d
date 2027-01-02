@@ -1,7 +1,8 @@
 /* PoolPump3D heater viewer — Three.js ES module.
    Served as a static asset by the Blood-built site (blood-web). */
 
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from 'https://esm.sh/three@0.160.0';
+import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
 const PART_INFO = {
   cabinet: {
@@ -202,105 +203,66 @@ function start() {
     return g;
   }
 
-  // ---------- geometry ----------
-  part('cabinet', [0, -0.25, 0], (g) => {
-    g.add(mesh(new THREE.BoxGeometry(3.3, 0.14, 2.3), mat(COLORS.cabinetDark, { metalness: 0.2, roughness: 0.75 }), 0, 0.07, 0));
-    g.add(mesh(new THREE.BoxGeometry(3.3, 0.1, 2.3), mat(COLORS.cabinetTrim), 0, 2.96, 0));
-    for (const x of [-1.56, 1.56]) for (const z of [-1.06, 1.06]) {
-      g.add(mesh(new THREE.BoxGeometry(0.13, 2.8, 0.13), mat(COLORS.cabinet), x, 1.48, z));
+  // ---------- model (Blender GLB) ----------
+  const EXPLODE_DIRS = {
+    cabinet: [0, -0.22, 0], vent: [0, 0.32, 0], blower: [-0.24, 0.15, -0.16],
+    exchanger: [0, 0.09, -0.06], burner: [0, -0.16, 0.12], gas_valve: [0.28, 0.0, 0.12],
+    igniter: [0.06, -0.14, 0.20], pressure_switch: [0.16, 0.14, 0.12], high_limit: [0, 0.18, 0.06],
+    bypass: [-0.18, -0.12, 0.12], control: [0, 0.14, 0.26], unions: [0.24, -0.12, 0.16], drain: [0.08, -0.14, 0.12]
+  };
+  function findPart(o) {
+    let p = o;
+    while (p) {
+      if (p.name && PART_INFO[p.name]) return p.name;
+      p = p.parent;
     }
-    g.add(mesh(new THREE.BoxGeometry(3.0, 2.7, 0.05), mat(COLORS.cabinetDark, { metalness: 0.2, roughness: 0.7 }), 0, 1.48, -1.08));
-    const glass = mat(COLORS.glass, { transparent: true, opacity: 0.12, roughness: 0.15, metalness: 0.0, depthWrite: false, side: THREE.DoubleSide });
-    g.add(mesh(new THREE.BoxGeometry(0.04, 2.6, 2.05), glass, -1.6, 1.48, 0));
-    g.add(mesh(new THREE.BoxGeometry(0.04, 2.6, 2.05), glass, 1.6, 1.48, 0));
-  });
-
-  part('vent', [0, 1.1, 0], (g) => {
-    g.add(mesh(new THREE.BoxGeometry(1.5, 0.34, 1.15), mat(COLORS.cabinet), 0, 3.18, 0));
-    for (let i = 0; i < 5; i++) {
-      g.add(mesh(new THREE.BoxGeometry(1.34, 0.045, 0.09), mat(COLORS.cabinetTrim), 0, 3.06 + i * 0.07, -0.42 + i * 0.21));
-    }
-    g.add(mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.18, 32), mat(COLORS.cabinetDark), 0, 3.42, 0));
-  });
-
-  part('blower', [-0.65, 0.55, -0.35], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.5, 32), mat(COLORS.valve), -0.95, 2.52, -0.55, 0, 0, Math.PI / 2));
-    g.add(mesh(new THREE.BoxGeometry(0.32, 0.28, 0.42), mat(COLORS.valve), -0.55, 2.36, -0.55));
-    g.add(mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 24), mat(COLORS.valveKnob), -1.24, 2.52, -0.55, 0, 0, Math.PI / 2));
-  });
-
-  part('exchanger', [0, 0.25, -0.1], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.14, 0.14, 2.7, 24), mat(COLORS.copper), 0, 2.44, -0.42, 0, 0, Math.PI / 2));
-    g.add(mesh(new THREE.CylinderGeometry(0.14, 0.14, 2.7, 24), mat(COLORS.copper), 0, 1.1, -0.42, 0, 0, Math.PI / 2));
-    for (let i = 0; i < 7; i++) {
-      const x = -1.0 + i * 0.33;
-      for (const z of [-0.42, 0, 0.42]) {
-        g.add(mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.34, 12), mat(COLORS.copperLight, { metalness: 0.55, roughness: 0.35 }), x, 1.77, z));
+    return null;
+  }
+  const holderEl = document.getElementById('viewer');
+  const modelUrl = holderEl ? holderEl.getAttribute('data-model') : '';
+  function registerModel(gltf) {
+    root.add(gltf.scene);
+    gltf.scene.updateMatrixWorld(true);
+    const meshes = [];
+    gltf.scene.traverse((o) => { if (o.isMesh) meshes.push(o); });
+    for (const m of meshes) {
+      const id = findPart(m);
+      if (!id) continue;
+      let g = parts[id];
+      if (!g) {
+        g = new THREE.Group();
+        g.name = id;
+        g.userData.partId = id;
+        const d = EXPLODE_DIRS[id] || [0, 0, 0];
+        g.userData.explodeDir = new THREE.Vector3(d[0], d[1], d[2]);
+        root.add(g);
+        parts[id] = g;
       }
+      g.attach(m);
+      partMeshes.push(m);
     }
-    g.add(mesh(new THREE.BoxGeometry(2.52, 0.16, 1.1), mat(COLORS.copperDark), 0, 2.5, 0));
-    g.add(mesh(new THREE.BoxGeometry(2.52, 0.16, 1.1), mat(COLORS.copperDark), 0, 1.04, 0));
-  });
-
-  part('burner', [0, -0.28, 0.35], (g) => {
-    g.add(mesh(new THREE.BoxGeometry(2.5, 0.09, 1.5), mat(COLORS.burnerDark), 0, 0.36, 0));
-    for (let i = 0; i < 4; i++) {
-      g.add(mesh(new THREE.CylinderGeometry(0.075, 0.075, 1.45, 16), mat(COLORS.burner), -0.9 + i * 0.6, 0.52, 0, Math.PI / 2, 0, 0));
-    }
-  });
-
-  part('gas_valve', [0.95, -0.1, 0.35], (g) => {
-    g.add(mesh(new THREE.BoxGeometry(0.55, 0.42, 0.5), mat(COLORS.valve), 1.18, 0.56, 0.62));
-    g.add(mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.7, 16), mat(COLORS.valveKnob), 1.82, 0.56, 0.62, 0, 0, Math.PI / 2));
-    g.add(mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.1, 16), mat(COLORS.valveKnob), 1.18, 0.56, 0.92, Math.PI / 2, 0, 0));
-    g.add(mesh(new THREE.BoxGeometry(0.09, 0.12, 0.55), mat(COLORS.valve), 0.9, 0.56, 0.3));
-  });
-
-  part('igniter', [0.25, -0.45, 0.5], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.36, 12), mat(COLORS.igniter), 0.38, 0.56, 0.5));
-    g.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.4, 10), mat(COLORS.sensor), -0.32, 0.58, 0.5));
-    g.add(mesh(new THREE.BoxGeometry(0.9, 0.05, 0.08), mat(COLORS.valve), 0.03, 0.38, 0.5));
-  });
-
-  part('pressure_switch', [0.45, 0.35, 0.45], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.12, 20), mat(COLORS.switch), 1.12, 1.1, 0.66, 0, 0, Math.PI / 2));
-    g.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.16, 12), mat(COLORS.switchCap), 1.04, 1.1, 0.66, 0, 0, Math.PI / 2));
-    g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 8), mat(COLORS.switchCap), 1.12, 1.2, 0.66));
-  });
-
-  part('high_limit', [0.05, 0.5, 0.1], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 20), mat(COLORS.switch), 0.55, 2.6, 0.25));
-    g.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 12), mat(COLORS.switchCap), 0.55, 2.67, 0.25));
-  });
-
-  part('bypass', [-0.5, -0.35, 0.4], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.5, 20), mat(COLORS.bypass), -0.85, 1.1, 0.72, 0, 0, Math.PI / 2));
-    g.add(mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.62, 12), mat(COLORS.copperDark), -0.85, 1.1, 0.72, 0, 0, Math.PI / 2));
-  });
-
-  part('control', [0, 0.45, 0.95], (g) => {
-    g.add(mesh(new THREE.BoxGeometry(0.95, 0.45, 0.12), mat(COLORS.control), 0, 2.72, 1.03));
-    g.add(mesh(new THREE.BoxGeometry(0.42, 0.2, 0.03), mat(COLORS.display, { emissive: 0x1ec8ff, emissiveIntensity: 0.9 }), -0.12, 2.74, 1.1));
-    g.add(mesh(new THREE.BoxGeometry(0.2, 0.08, 0.03), mat(COLORS.valveKnob), 0.26, 2.72, 1.1));
-    g.add(mesh(new THREE.BoxGeometry(0.06, 0.14, 0.06), mat(COLORS.valve), 0.4, 2.59, 1.03));
-  });
-
-  part('unions', [0.85, -0.25, 0.45], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.62, 20), mat(COLORS.pvc), -0.8, 0.86, 1.2, Math.PI / 2, 0, 0));
-    g.add(mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.62, 20), mat(COLORS.pvc), 0.35, 0.86, 1.2, Math.PI / 2, 0, 0));
-    g.add(mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.14, 20), mat(COLORS.pvcDark), -0.8, 0.86, 1.05, Math.PI / 2, 0, 0));
-    g.add(mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.14, 20), mat(COLORS.pvcDark), 0.35, 0.86, 1.05, Math.PI / 2, 0, 0));
-  });
-
-  part('drain', [0.2, -0.45, 0.35], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.2, 16), mat(COLORS.pvcDark), 0.35, 0.7, 1.2, Math.PI / 2, 0, 0));
-    g.add(mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.06, 16), mat(COLORS.valveKnob), 0.35, 0.7, 1.32, Math.PI / 2, 0, 0));
-  });
+    root.remove(gltf.scene);
+    root.scale.setScalar(2.2);
+    setExplode(state.explode);
+    paintEmissive();
+  }
+  function modelFailed() {
+    document.querySelectorAll('.viewer-fallback').forEach((el) => { el.hidden = false; });
+  }
+  if (modelUrl) {
+    new GLTFLoader().load(modelUrl, (gltf) => {
+      registerModel(gltf);
+      const initialNow = holderEl ? holderEl.getAttribute('data-symptom') : '';
+      if (initialNow && SYMPTOMS[initialNow]) setSymptom(initialNow); else showDefaultPanel();
+    }, undefined, modelFailed);
+  } else {
+    modelFailed();
+  }
 
   // ---------- state ----------
   const state = {
-    theta: 0.62, phi: 1.15, radius: 10.4,
-    target: new THREE.Vector3(0, 1.55, 0),
+    theta: 0.62, phi: 1.15, radius: 5.8,
+    target: new THREE.Vector3(0, 1.22, 0),
     autoRotate: !reduceMotion,
     explode: 0,
     selected: null,
@@ -453,7 +415,7 @@ function start() {
   canvas.addEventListener('pointercancel', () => { state.dragging = false; });
   canvas.addEventListener('wheel', (ev) => {
     ev.preventDefault();
-    state.radius = Math.min(22, Math.max(6.5, state.radius * (1 + ev.deltaY * 0.0012)));
+    state.radius = Math.min(10, Math.max(2.0, state.radius * (1 + ev.deltaY * 0.0012)));
     updateCamera();
   }, { passive: false });
 
@@ -467,7 +429,7 @@ function start() {
 
   const resetBtn = document.getElementById('reset-view');
   if (resetBtn) resetBtn.addEventListener('click', () => {
-    state.theta = 0.62; state.phi = 1.15; state.radius = 10.4;
+    state.theta = 0.62; state.phi = 1.15; state.radius = 5.8;
     state.selected = null; state.symptom = null; state.autoRotate = !reduceMotion;
     if (explodeInput) explodeInput.value = '0';
     setExplode(0);
@@ -495,7 +457,7 @@ function start() {
   });
 
   resize(); setExplode(0); updateCamera();
-  if (initial && SYMPTOMS[initial]) setSymptom(initial); else { showDefaultPanel(); selectPart('exchanger'); }
+  if (initial && SYMPTOMS[initial]) setSymptom(initial); else { showDefaultPanel(); }
 
   const clock = new THREE.Clock();
   function frame() {

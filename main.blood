@@ -322,10 +322,11 @@ priv fn add_guide(
 // Pool heater pages
 // ----------------------------------------------------------------------------
 
-priv fn heater_viewer(mut v: web.View<()>, symptom: str) {
+priv fn heater_viewer(mut v: web.View<()>, symptom: str, model: str) {
     v.section(class: "viewer") { v =>
         v.attr("id", "viewer")
         v.attr("data-symptom", symptom.clone())
+        v.attr("data-model", model.clone())
         v.div(class: "viewer-stage") { v =>
             v.el("canvas", class: "pump-canvas") { v =>
                 v.attr("id", "heater-canvas")
@@ -411,7 +412,7 @@ priv fn heater_viewer(mut v: web.View<()>, symptom: str) {
     }
 }
 
-priv fn add_heater_home(mut site: web.build.Site, css: str, hjs: str) {
+priv fn add_heater_home(mut site: web.build.Site, css: str, hjs: str, hglb: str) {
     let canonical = site.canonical("/pool-heater-repair/")
     let head = head_for(
         "Pool Heater Repair in 3D — Gas Pool Heater Diagnostics from the Patents",
@@ -429,7 +430,7 @@ priv fn add_heater_home(mut site: web.build.Site, css: str, hjs: str) {
                 }
                 v.p(class: "lede") { v => v.text("Spin a gas pool heater apart, click any part, and trace the failures behind a cold pool: no heat, a leak, or a heater that will not fire.") }
             }
-            heater_viewer(mut v, "")
+            heater_viewer(mut v, "", hglb.clone())
             v.section(class: "block") { v =>
                 v.h2 { v => v.text("Pick the symptom") }
                 v.p(class: "sub") { v => v.text("A gas pool heater fires only when its safety chain says yes — water flow, temperature limits, gas, ignition. Start with what the heater is doing.") }
@@ -470,7 +471,7 @@ priv fn add_heater_home(mut site: web.build.Site, css: str, hjs: str) {
 }
 
 priv fn add_heater_guide(
-    mut site: web.build.Site, css: str, hjs: str,
+    mut site: web.build.Site, css: str, hjs: str, hglb: str,
     slug: str, title: str, desc: str, h1: str, lede: str, symptom: str,
     steps: [str], why: [str], note: str, callout: str,
 ) {
@@ -484,7 +485,7 @@ priv fn add_heater_guide(
                 v.h1 { v => v.text(h1) }
                 v.p(class: "lede") { v => v.text(lede) }
             }
-            heater_viewer(mut v, symptom)
+            heater_viewer(mut v, symptom, hglb.clone())
             v.section(class: "prose") { v =>
                 v.h2 { v => v.text("Check these in order") }
                 v.ol(class: "steps") { v =>
@@ -698,6 +699,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
     let css = site.add_asset("pool.css", "assets/pool.css")?
     let js = site.add_asset("pump3d.js", "assets/pump3d.js")?
     let hjs = site.add_asset("heater3d.js", "assets/heater3d.js")?
+    let hglb = site.add_asset("heater.glb", "assets/heater.glb")?
 
     site.add_raw("favicon.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#04121d\"/><circle cx=\"32\" cy=\"32\" r=\"19\" fill=\"none\" stroke=\"#38d6ff\" stroke-width=\"5\"/><circle cx=\"32\" cy=\"32\" r=\"7\" fill=\"#ffb454\"/></svg>")
 
@@ -874,9 +876,9 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
         "The capacitor stores a charge after the power is off. Breaker off, then discharge it across its terminals with an insulated screwdriver before you handle it.",
     )
 
-    add_heater_home(mut site, css.clone(), hjs.clone())
+    add_heater_home(mut site, css.clone(), hjs.clone(), hglb.clone())
 
-    add_heater_guide(mut site, css.clone(), hjs.clone(),
+    add_heater_guide(mut site, css.clone(), hjs.clone(), hglb.clone(),
         "/pool-heater-not-heating/",
         "Pool Heater Not Heating? 3D Checklist — PoolPump3D",
         "Pool heater runs but the water stays cold? Check the setpoint, flow, gas, igniter, flame sensor, pressure switch, high limit and bypass on an interactive 3D heater.",
@@ -902,7 +904,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
         "Never jumper a safety switch to make the heater fire. A heater burning without water flow is a fire and burn hazard — call a licensed pool tech if a limit keeps tripping.",
     )
 
-    add_heater_guide(mut site, css.clone(), hjs.clone(),
+    add_heater_guide(mut site, css.clone(), hjs.clone(), hglb.clone(),
         "/pool-heater-leaking/",
         "Pool Heater Leaking? Find the Source — PoolPump3D",
         "Where a pool heater leaks tells you the part: union O-rings, the water manifold, the drain plug or a pinhole in the heat exchanger. Find it on an interactive 3D heater.",
@@ -927,7 +929,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
         "Do not run a heater that leaks inside the cabinet. Water on the burner or the control board can short the controls and create carbon monoxide.",
     )
 
-    add_heater_guide(mut site, css.clone(), hjs.clone(),
+    add_heater_guide(mut site, css.clone(), hjs.clone(), hglb.clone(),
         "/pool-heater-wont-turn-on/",
         "Pool Heater Won’t Turn On? 3D Diagnostic — PoolPump3D",
         "No display, no blower, no click? Work down from the breaker: control board, pressure switch, high-limit switch, blower and gas supply, on an interactive 3D pool heater.",
