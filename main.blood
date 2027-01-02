@@ -85,10 +85,11 @@ priv fn part_button(mut v: web.View<()>, id: str, label: str) {
     }
 }
 
-priv fn viewer(mut v: web.View<()>, symptom: str) {
+priv fn viewer(mut v: web.View<()>, symptom: str, model: str) {
     v.section(class: "viewer") { v =>
         v.attr("id", "viewer")
         v.attr("data-symptom", symptom.clone())
+        v.attr("data-model", model.clone())
         v.div(class: "viewer-stage") { v =>
             v.el("canvas", class: "pump-canvas") { v =>
                 v.attr("id", "pump-canvas")
@@ -214,7 +215,7 @@ priv fn related_links(mut v: web.View<()>, slug: str) {
 // Home
 // ----------------------------------------------------------------------------
 
-priv fn add_home(mut site: web.build.Site, css: str, js: str) {
+priv fn add_home(mut site: web.build.Site, css: str, js: str, pglb: str) {
     let canonical = site.canonical("/")
     let head = head_for(
         "Pool Pump Repair in 3D — interactive pump diagnostics from the patents",
@@ -232,7 +233,7 @@ priv fn add_home(mut site: web.build.Site, css: str, js: str) {
                 }
                 v.p(class: "lede") { v => v.text("Spin a pool pump apart, click any part, and trace the failures that stop the water — rebuilt from the public patent record.") }
             }
-            viewer(mut v, "")
+            viewer(mut v, "", pglb.clone())
             v.section(class: "block") { v =>
                 v.h2 { v => v.text("Pick the symptom") }
                 v.p(class: "sub") { v => v.text("Every guide starts with the same question: what is the pump doing? Pick the one that matches.") }
@@ -283,7 +284,7 @@ priv fn add_home(mut site: web.build.Site, css: str, js: str) {
 // ----------------------------------------------------------------------------
 
 priv fn add_guide(
-    mut site: web.build.Site, css: str, js: str,
+    mut site: web.build.Site, css: str, js: str, pglb: str,
     slug: str, title: str, desc: str, h1: str, lede: str, symptom: str,
     steps: [str], why: [str], note: str, callout: str,
 ) {
@@ -297,7 +298,7 @@ priv fn add_guide(
                 v.h1 { v => v.text(h1) }
                 v.p(class: "lede") { v => v.text(lede) }
             }
-            viewer(mut v, symptom)
+            viewer(mut v, symptom, pglb.clone())
             v.section(class: "prose") { v =>
                 v.h2 { v => v.text("Check these in order") }
                 v.ol(class: "steps") { v =>
@@ -698,14 +699,15 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
 
     let css = site.add_asset("pool.css", "assets/pool.css")?
     let js = site.add_asset("pump3d.js", "assets/pump3d.js")?
+    let pglb = site.add_asset("pump.glb", "assets/pump.glb")?
     let hjs = site.add_asset("heater3d.js", "assets/heater3d.js")?
     let hglb = site.add_asset("heater.glb", "assets/heater.glb")?
 
     site.add_raw("favicon.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#04121d\"/><circle cx=\"32\" cy=\"32\" r=\"19\" fill=\"none\" stroke=\"#38d6ff\" stroke-width=\"5\"/><circle cx=\"32\" cy=\"32\" r=\"7\" fill=\"#ffb454\"/></svg>")
 
-    add_home(mut site, css.clone(), js.clone())
+    add_home(mut site, css.clone(), js.clone(), pglb.clone())
 
-    add_guide(mut site, css.clone(), js.clone(),
+    add_guide(mut site, css.clone(), js.clone(), pglb.clone(),
         "/pool-pump-not-priming/",
         "Pool Pump Not Priming? 3D Checklist — PoolPump3D",
         "Pump runs but no water moves? Check water level, basket, lid O-ring, valves and impeller — in the order a pool tech would, on an interactive 3D pump.",
@@ -730,7 +732,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
         "Never run the pump dry to “see if it primes”. A few minutes without water can destroy the shaft seal and overheat the motor. Fill the basket with water before you start it.",
     )
 
-    add_guide(mut site, css.clone(), js.clone(),
+    add_guide(mut site, css.clone(), js.clone(), pglb.clone(),
         "/pool-pump-wont-start/",
         "Pool Pump Won’t Start or Hums? 3D Diagnostic — PoolPump3D",
         "A pool pump that hums but won’t spin is usually a capacitor, a jammed impeller or low voltage. Walk through the checks on a 3D pump, breaker off first.",
@@ -754,7 +756,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
         "Mains voltage can kill. Switch the breaker off and verify it is off before opening the capacitor box or reaching into the wet end. If in doubt, call a licensed pool electrician.",
     )
 
-    add_guide(mut site, css.clone(), js.clone(),
+    add_guide(mut site, css.clone(), js.clone(), pglb.clone(),
         "/pool-pump-leaking/",
         "Pool Pump Leaking? The Drip Tells You Which Seal — PoolPump3D",
         "Where a pool pump leaks tells you the part: shaft seal near the motor, lid O-ring at the top, union O-ring at a joint. Find it on the 3D pump, then fix it.",
@@ -778,7 +780,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
         "Never keep running a leaking pump. Water follows the shaft into the motor, the bearings fail, and a cheap seal turns into a motor job.",
     )
 
-    add_guide(mut site, css.clone(), js.clone(),
+    add_guide(mut site, css.clone(), js.clone(), pglb.clone(),
         "/pool-pump-noisy/",
         "Pool Pump Noisy? Crackling, Hissing, Whining — PoolPump3D",
         "Crackling is cavitation, hissing is air, whining is bearings, rattling is vibration. Match the sound to the part on the 3D pump and fix the right thing.",
@@ -802,7 +804,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
         "Cavitation is not just noise — it erodes the impeller. Fix the suction side before you replace parts.",
     )
 
-    add_guide(mut site, css.clone(), js.clone(),
+    add_guide(mut site, css.clone(), js.clone(), pglb.clone(),
         "/pool-pump-shuts-off/",
         "Pool Pump Shuts Off After a Few Minutes? — PoolPump3D",
         "A pool pump that runs then stops is usually protecting itself: thermal overload, blocked fan cover, low voltage, or a controller schedule. Check it on the 3D pump.",
@@ -826,7 +828,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
         "Never bypass a thermal overload. If the motor gets hot, something is making it work too hard — find that before it becomes a motor replacement.",
     )
 
-    add_guide(mut site, css.clone(), js.clone(),
+    add_guide(mut site, css.clone(), js.clone(), pglb.clone(),
         "/pool-pump-motor-replacement/",
         "Pool Pump Motor Replacement — Match HP, SF, Voltage & Frame — PoolPump3D",
         "When a pool pump motor is worth replacing, how to match HP × service factor, voltage, frame and shaft seal, and when a variable-speed pump is the better buy.",
@@ -851,7 +853,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
         "Mains voltage kills. Switch the breaker off and verify it is off before touching the motor, capacitor or wiring. If in doubt, call a licensed electrician.",
     )
 
-    add_guide(mut site, css.clone(), js.clone(),
+    add_guide(mut site, css.clone(), js.clone(), pglb.clone(),
         "/pool-pump-capacitor/",
         "Pool Pump Capacitor — Test & Replace the Hum That Won’t Spin — PoolPump3D",
         "A pool pump that hums but won't start is usually the capacitor. How to read the µF and voltage rating, test it with a meter and swap it — breaker off first.",

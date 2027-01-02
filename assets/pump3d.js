@@ -1,7 +1,8 @@
 /* PoolPump3D interactive viewer — Three.js ES module.
    Served as a static asset by the Blood-built site (blood-web). */
 
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from 'https://esm.sh/three@0.160.0';
+import { GLTFLoader } from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
 const PART_INFO = {
   lid: {
@@ -206,97 +207,71 @@ function start() {
     return g;
   }
 
-  // ---------- geometry ----------
-  part('base', [0, -0.35, 0], (g) => {
-    g.add(mesh(new THREE.BoxGeometry(7.0, 0.2, 2.0), mat(COLORS.baseDark, { metalness: 0.2, roughness: 0.75 }), -0.05, 0.10, 0));
-    g.add(mesh(new THREE.BoxGeometry(7.02, 0.05, 2.02), mat(COLORS.base, { metalness: 0.2, roughness: 0.6 }), -0.05, 0.22, 0));
-    g.add(mesh(new THREE.BoxGeometry(0.9, 0.12, 1.1), mat(COLORS.baseDark), 2.05, 0.28, 0));
-    g.add(mesh(new THREE.BoxGeometry(2.8, 0.12, 1.25), mat(COLORS.baseDark), -0.8, 0.28, 0));
-  });
-
-  part('strainer', [1.75, 0.15, 0], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.82, 0.82, 1.25, 48), mat(COLORS.glass, { transparent: true, opacity: 0.22, roughness: 0.12, metalness: 0.0, depthWrite: false, side: THREE.DoubleSide }), 2.05, 0.95, 0));
-    g.add(mesh(new THREE.TorusGeometry(0.83, 0.07, 12, 48), mat(COLORS.lidGrip), 2.05, 1.575, 0, Math.PI / 2, 0, 0));
-    g.add(mesh(new THREE.CylinderGeometry(0.84, 0.84, 0.08, 48), mat(COLORS.lid), 2.05, 0.34, 0));
-    g.add(mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.36, 24), mat(COLORS.pipe), 1.58, 0.95, 0, 0, 0, Math.PI / 2));
-  });
-
-  part('lid', [0, 1.45, 0], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.22, 48), mat(COLORS.lid, { metalness: 0.4 }), 2.05, 1.74, 0));
-    g.add(mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.14, 24), mat(COLORS.lidGrip), 2.05, 1.93, 0));
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      const rib = mesh(new THREE.BoxGeometry(0.16, 0.14, 0.24), mat(COLORS.lidGrip), 2.05 + Math.cos(a) * 0.9, 1.74, Math.sin(a) * 0.9, 0, -a, 0);
-      g.add(rib);
+  // ---------- model (Blender GLB) ----------
+  const EXPLODE_DIRS = {
+    base: [0, -0.35, 0], strainer: [1.75, 0.15, 0], lid: [0, 1.45, 0], basket: [0, 2.35, 0],
+    inlet: [2.1, 0.1, 0], volute: [0.25, 0.30, 0], diffuser: [1.35, 0.05, 0], impeller: [0.95, 0.05, 0],
+    seal: [0.5, 0.05, 0], motor: [-1.2, 0.05, 0], capacitor: [-0.5, 0.75, 0], fan: [-1.85, 0.05, 0]
+  };
+  function findPart(o) {
+    let p = o;
+    while (p) {
+      if (p.name && PART_INFO[p.name]) return p.name;
+      p = p.parent;
     }
-    g.add(mesh(new THREE.TorusGeometry(0.84, 0.05, 10, 48), mat(0x0c2233, { roughness: 0.8, metalness: 0.0 }), 2.05, 1.62, 0, Math.PI / 2, 0, 0));
-  });
-
-  part('basket', [0, 2.35, 0], (g) => {
-    const wire = mat(COLORS.basket, { wireframe: true, transparent: true, opacity: 0.85, metalness: 0.1, roughness: 0.6 });
-    g.add(mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.0, 18, 5, true), wire, 2.05, 0.95, 0));
-    g.add(mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.04, 24), mat(COLORS.basket, { transparent: true, opacity: 0.5, metalness: 0.1 }), 2.05, 0.46, 0));
-    g.add(mesh(new THREE.TorusGeometry(0.6, 0.035, 8, 36), mat(COLORS.basket, { metalness: 0.15, roughness: 0.5 }), 2.05, 1.44, 0, Math.PI / 2, 0, 0));
-  });
-
-  part('inlet', [2.1, 0.1, 0], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.95, 28), mat(COLORS.pipe), 3.42, 0.85, 0, 0, 0, Math.PI / 2));
-    g.add(mesh(new THREE.TorusGeometry(0.33, 0.06, 10, 32), mat(COLORS.flange), 2.96, 0.85, 0, 0, Math.PI / 2, 0));
-    g.add(mesh(new THREE.TorusGeometry(0.33, 0.06, 10, 32), mat(COLORS.flange), 3.89, 0.85, 0, 0, Math.PI / 2, 0));
-  });
-
-  part('volute', [0.25, 0.30, 0], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.62, 40), mat(COLORS.volute), 1.0, 0.95, 0, 0, 0, Math.PI / 2));
-    g.add(mesh(new THREE.TorusGeometry(0.62, 0.24, 16, 48), mat(COLORS.voluteRing), 1.0, 0.95, 0, 0, Math.PI / 2, 0));
-    g.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.05, 28), mat(COLORS.pipe), 1.0, 2.05, 0));
-    g.add(mesh(new THREE.TorusGeometry(0.33, 0.06, 10, 32), mat(COLORS.flange), 1.0, 2.56, 0, Math.PI / 2, 0, 0));
-  });
-
-  part('diffuser', [1.35, 0.05, 0], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.14, 32), mat(COLORS.diffuser), 1.38, 0.95, 0, 0, 0, Math.PI / 2));
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const vane = mesh(new THREE.BoxGeometry(0.06, 0.24, 0.12), mat(COLORS.diffuser), 1.38, 0.95 + Math.cos(a) * 0.34, Math.sin(a) * 0.34, a, 0, 0);
-      g.add(vane);
+    return null;
+  }
+  const holderEl = document.getElementById('viewer');
+  const modelUrl = holderEl ? holderEl.getAttribute('data-model') : '';
+  function registerModel(gltf) {
+    root.add(gltf.scene);
+    gltf.scene.updateMatrixWorld(true);
+    const meshes = [];
+    gltf.scene.traverse((o) => { if (o.isMesh) meshes.push(o); });
+    for (const m of meshes) {
+      const id = findPart(m);
+      if (!id) continue;
+      {
+        const src = Array.isArray(m.material) ? m.material : [m.material];
+        const cloned = src.map((mm) => {
+          const c = mm.clone();
+          c.userData = Object.assign({}, mm.userData, {
+            baseEmissive: mm.emissive ? mm.emissive.getHex() : 0,
+            baseEmissiveIntensity: mm.emissiveIntensity || 0
+          });
+          return c;
+        });
+        m.material = Array.isArray(m.material) ? cloned : cloned[0];
+      }
+      let g = parts[id];
+      if (!g) {
+        g = new THREE.Group();
+        g.name = id;
+        g.userData.partId = id;
+        const d = EXPLODE_DIRS[id] || [0, 0, 0];
+        g.userData.explodeDir = new THREE.Vector3(d[0], d[1], d[2]);
+        root.add(g);
+        parts[id] = g;
+      }
+      g.attach(m);
+      partMeshes.push(m);
     }
-  });
-
-  part('impeller', [0.95, 0.05, 0], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.26, 20), mat(COLORS.hub), 1.16, 0.95, 0, 0, 0, Math.PI / 2));
-    g.add(mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 28), mat(COLORS.impeller), 1.19, 0.95, 0, 0, 0, Math.PI / 2));
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const blade = mesh(new THREE.BoxGeometry(0.16, 0.3, 0.05), mat(COLORS.impeller), 1.12, 0.95 + Math.cos(a) * 0.2, Math.sin(a) * 0.2, a, 0, 0);
-      g.add(blade);
-    }
-  });
-
-  part('seal', [0.5, 0.05, 0], (g) => {
-    g.add(mesh(new THREE.TorusGeometry(0.24, 0.07, 10, 32), mat(COLORS.seal, { roughness: 0.8, metalness: 0.2 }), 0.66, 0.95, 0, 0, Math.PI / 2, 0));
-    g.add(mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.72, 16), mat(0x9aa7ad, { metalness: 0.7, roughness: 0.3 }), 0.34, 0.95, 0, 0, 0, Math.PI / 2));
-  });
-
-  part('motor', [-1.2, 0.05, 0], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.5, 44), mat(COLORS.motor), -0.65, 0.95, 0, 0, 0, Math.PI / 2));
-    g.add(mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.12, 40), mat(COLORS.motorCap), 0.07, 0.95, 0, 0, 0, Math.PI / 2));
-    g.add(mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.1, 40), mat(COLORS.motorCap), -1.38, 0.95, 0, 0, 0, Math.PI / 2));
-    for (let i = 0; i < 9; i++) {
-      const x = -1.28 + i * 0.165;
-      g.add(mesh(new THREE.TorusGeometry(0.715, 0.022, 8, 44), mat(COLORS.motorFin), x, 0.95, 0, 0, Math.PI / 2, 0));
-    }
-  });
-
-  part('capacitor', [-0.5, 0.75, 0], (g) => {
-    g.add(mesh(new THREE.BoxGeometry(0.46, 0.32, 0.52), mat(COLORS.capacitor, { roughness: 0.6, metalness: 0.2 }), -0.78, 1.81, 0));
-    g.add(mesh(new THREE.BoxGeometry(0.48, 0.06, 0.54), mat(COLORS.capStripe), -0.78, 1.81, 0));
-  });
-
-  part('fan', [-1.85, 0.05, 0], (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.24, 40), mat(COLORS.fan), -1.56, 0.95, 0, 0, 0, Math.PI / 2));
-    for (let i = 0; i < 3; i++) {
-      g.add(mesh(new THREE.TorusGeometry(0.26 + i * 0.16, 0.02, 6, 28), mat(COLORS.fanGrill), -1.69, 0.95, 0, 0, Math.PI / 2, 0));
-    }
-  });
+    root.remove(gltf.scene);
+    setExplode(state.explode);
+    paintEmissive();
+  }
+  function modelFailed() {
+    document.querySelectorAll('.viewer-fallback').forEach((el) => { el.hidden = false; });
+  }
+  if (modelUrl) {
+    new GLTFLoader().load(modelUrl, (gltf) => {
+      registerModel(gltf);
+      const initialNow = holderEl ? holderEl.getAttribute('data-symptom') : '';
+      if (initialNow && SYMPTOMS[initialNow]) setSymptom(initialNow); else showDefaultPanel();
+    }, undefined, modelFailed);
+  } else {
+    modelFailed();
+  }
 
   // ---------- state ----------
   const state = {
@@ -340,13 +315,21 @@ function start() {
   function paintEmissive() {
     for (const id in parts) {
       const g = parts[id];
-      let color = 0x000000, strength = 0;
+      let color = null, strength = 0;
       if (state.selected === id) { color = 0xffb347; strength = 1.15; }
       else if (state.symptom && SYMPTOMS[state.symptom] && SYMPTOMS[state.symptom].parts.includes(id)) { color = 0xffa63d; strength = 0.5; }
       g.traverse((o) => {
         if (o.isMesh && o.material && o.material.emissive) {
-          o.material.emissive.setHex(color);
-          o.material.emissiveIntensity = strength;
+          if (color !== null) {
+            o.material.emissive.setHex(color);
+            o.material.emissiveIntensity = strength;
+          } else if (o.material.userData && typeof o.material.userData.baseEmissive === 'number') {
+            o.material.emissive.setHex(o.material.userData.baseEmissive);
+            o.material.emissiveIntensity = o.material.userData.baseEmissiveIntensity || 0;
+          } else {
+            o.material.emissive.setHex(0x000000);
+            o.material.emissiveIntensity = 0;
+          }
         }
       });
     }
@@ -496,7 +479,7 @@ function start() {
   });
 
   resize(); setExplode(0); updateCamera();
-  if (initial && SYMPTOMS[initial]) setSymptom(initial); else { showDefaultPanel(); selectPart('impeller'); }
+  if (initial && SYMPTOMS[initial]) setSymptom(initial); else { showDefaultPanel(); }
 
   const clock = new THREE.Clock();
   function frame() {

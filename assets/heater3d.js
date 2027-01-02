@@ -228,6 +228,18 @@ function start() {
     for (const m of meshes) {
       const id = findPart(m);
       if (!id) continue;
+      {
+        const src = Array.isArray(m.material) ? m.material : [m.material];
+        const cloned = src.map((mm) => {
+          const c = mm.clone();
+          c.userData = Object.assign({}, mm.userData, {
+            baseEmissive: mm.emissive ? mm.emissive.getHex() : 0,
+            baseEmissiveIntensity: mm.emissiveIntensity || 0
+          });
+          return c;
+        });
+        m.material = Array.isArray(m.material) ? cloned : cloned[0];
+      }
       let g = parts[id];
       if (!g) {
         g = new THREE.Group();
@@ -301,13 +313,21 @@ function start() {
   function paintEmissive() {
     for (const id in parts) {
       const g = parts[id];
-      let color = 0x000000, strength = 0;
+      let color = null, strength = 0;
       if (state.selected === id) { color = 0xffb347; strength = 1.15; }
       else if (state.symptom && SYMPTOMS[state.symptom] && SYMPTOMS[state.symptom].parts.includes(id)) { color = 0xffa63d; strength = 0.5; }
       g.traverse((o) => {
         if (o.isMesh && o.material && o.material.emissive) {
-          o.material.emissive.setHex(color);
-          o.material.emissiveIntensity = strength;
+          if (color !== null) {
+            o.material.emissive.setHex(color);
+            o.material.emissiveIntensity = strength;
+          } else if (o.material.userData && typeof o.material.userData.baseEmissive === 'number') {
+            o.material.emissive.setHex(o.material.userData.baseEmissive);
+            o.material.emissiveIntensity = o.material.userData.baseEmissiveIntensity || 0;
+          } else {
+            o.material.emissive.setHex(0x000000);
+            o.material.emissiveIntensity = 0;
+          }
         }
       });
     }
